@@ -1,0 +1,51 @@
+name: Fork Windows build
+
+# Fork-only build: the official Release workflow expects Apple/signing secrets
+# that a fork does not have. This builds the Windows installer without updater
+# signing and uploads it as a workflow artifact.
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feat/capture-screen-diff-hardcap
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fork-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    name: Build Windows installer
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Install npm deps
+        run: npm ci
+
+      - name: Disable updater signing for the fork build
+        run: |
+          node -e "const fs=require('fs');const c=JSON.parse(fs.readFileSync('src-tauri/tauri.conf.json','utf8'));c.bundle.createUpdaterArtifacts=false;fs.writeFileSync('src-tauri/tauri.fork.conf.json',JSON.stringify(c,null,2));console.log('createUpdaterArtifacts=' + c.bundle.createUpdaterArtifacts);"
+
+      - name: Build with Tauri
+        run: npx tauri build --config src-tauri/tauri.fork.conf.json
+
+      - name: Upload Windows installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: backglance-fork-windows
+          if-no-files-found: error
+          path: |
+            src-tauri/target/release/bundle/nsis/*.exe
+            src-tauri/target/release/hindsight.exe
+            src-tauri/target/release/Backglance.exe
