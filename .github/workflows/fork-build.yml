@@ -1,8 +1,8 @@
 name: Fork Windows build
 
-# Fork-only build: the official Release workflow expects Apple/signing secrets
+# Fork-only build: official Release workflow expects Apple/signing secrets
 # that a fork does not have. This builds the Windows installer without updater
-# signing and uploads it as a workflow artifact.
+# signing, points the updater at this fork's releases, and uploads the artifact.
 on:
   workflow_dispatch:
   push:
@@ -33,9 +33,9 @@ jobs:
       - name: Install npm deps
         run: npm ci
 
-      - name: Disable updater signing for the fork build
+      - name: Disable updater signing and retarget the updater for the fork build
         run: |
-          node -e "const fs=require('fs');const c=JSON.parse(fs.readFileSync('src-tauri/tauri.conf.json','utf8'));c.bundle.createUpdaterArtifacts=false;fs.writeFileSync('src-tauri/tauri.fork.conf.json',JSON.stringify(c,null,2));console.log('createUpdaterArtifacts=' + c.bundle.createUpdaterArtifacts);"
+          node -e "const fs=require('fs');const c=JSON.parse(fs.readFileSync('src-tauri/tauri.conf.json','utf8'));c.bundle.createUpdaterArtifacts=false;c.plugins.updater.endpoints=['https://github.com/WisteriaZy/Hindsight/releases/latest/download/latest.json'];fs.writeFileSync('src-tauri/tauri.fork.conf.json',JSON.stringify(c,null,2));console.log('createUpdaterArtifacts=' + c.bundle.createUpdaterArtifacts + ', updater=' + c.plugins.updater.endpoints);"
 
       - name: Build with Tauri
         run: npx tauri build --config src-tauri/tauri.fork.conf.json
