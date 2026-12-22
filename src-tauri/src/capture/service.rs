@@ -142,14 +142,30 @@ struct KeepawakeProbe {
     cached_active: bool,
     /// 最近一次确认断言活跃的墙钟时刻；挂机封口用它修正 ended_at
     last_active_at: Option<DateTime<Local>>,
+    /// 上一次探测得到的 64×36 灰度缩略图；首次探测前为 None。
+    last_thumb: Option<Vec<u8>>,
+    /// 连续静帧探测次数；达到 [`STATIC_FRAME_LIMIT`] 时撤销豁免。
+    static_count: u32,
 }
 
 /// 防睡断言两次真实查询的最小间隔（秒）。系统调用本身微秒级,
 /// 限频只是避免每个 tick 都打一次 syscall 的噪音。
 const PROBE_MIN_GAP_SECS: u64 = 20;
 
-/// 键鼠空闲满这么久（秒），前台在播放也算闲置：从最后一次输入起记下的都不算。
-const PASSIVE_VIEWING_LIMIT_SECS: u64 = 60 * 60;
+/// 屏幕差异探测用的灰度缩略图尺寸（纯内存，不编码、不落盘）。
+const THUMB_W: u32 = 64;
+const THUMB_H: u32 = 36;
+
+/// 平均绝对差（0–255 灰度）低于该阈值视为静止：过滤压缩噪声与光标闪烁，
+/// 又能通过典型视频帧间差异。
+const STATIC_MAD_THRESHOLD: f32 = 2.0;
+
+/// 连续多少次静帧探测后撤销被动观看豁免。20 秒一次探测，3 次即至少 40 秒无可见变化。
+const STATIC_FRAME_LIMIT: u32 = 3;
+
+/// 键鼠空闲硬上限（秒），fork 设计：官方是 60 分钟，这里收紧到 45 分钟。
+/// 无论防睡断言或屏幕是否变化，空闲满 45 分钟都从最后一次输入起丢弃记录。
+const PASSIVE_VIEWING_LIMIT_SECS: u64 = 45 * 60;
 
 /// CaptureService 的内部状态。
 ///
@@ -876,12 +892,92 @@ async fn keepawake_active(inner: &Inner) -> bool {
         }
     }
     probe.last_probe_at = Some(Instant::now());
-    let active = inner.idle.display_keepawake_active();
-    probe.cached_active = active;
-    if active {
-        probe.last_active_at = Some(Local::now());
+
+    // 断言已撤销：清空屏幕差分状态，回到纯键鼠语义。
+    if !inner.idle.display_keepawake_active() {
+        probe.cached_active = false;
+        probe.static_count = 0;
+        probe.last_thumb = None;
+        return false;
     }
-    active
+
+    // 断言成立时还要确认画面真的在变化：Wallpaper Engine、停在登录页的
+    // 浏览器标签等进程也会持有 ES_DISPLAY_REQUIRED，但屏幕是静止的。
+    // 首次探测没有基线，按"在变"处理。
+    if screen_is_changing(&mut probe.last_thumb) {
+        probe.static_count = 0;
+        probe.last_active_at = Some(Local::now());
+        probe.cached_active = true;
+    } else {
+        probe.static_count = probe.static_count.saturating_add(1);
+        log::debug!(
+            "keepawake: assertion set but screen static ({} consecutive probe(s) of {})",
+            probe.static_count,
+            STATIC_FRAME_LIMIT
+        );
+        if probe.static_count >= STATIC_FRAME_LIMIT {
+            log::info!(
+                "keepawake: screen static for {} consecutive probe(s), revoking exemption",
+                probe.static_count
+            );
+            probe.cached_active = false;
+        }
+    }
+    probe.cached_active
+}
+
+/// Capture a grayscale thumbnail of the focused window and compare it with the previous probe.
+///
+/// Returns `true` when the screen is changing, when there is no previous frame yet, or when
+/// xcap fails (fail-open). Nothing is written to disk.
+fn screen_is_changing(last_thumb: &mut Option<Vec<u8>>) -> bool {
+    let windows = match xcap::Window::all() {
+        Ok(w) => w,
+        Err(e) => {
+            log::debug!("keepawake thumb: xcap::Window::all failed: {e}");
+            return true;
+        }
+    };
+    let focused = match windows.iter().find(|w| w.is_focused().unwrap_or(false)) {
+        Some(w) => w,
+        None => {
+            log::debug!("keepawake thumb: no focused window found");
+            return true;
+        }
+    };
+    let rgba = match focused.capture_image() {
+        Ok(img) => img,
+        Err(e) => {
+            log::debug!("keepawake thumb: capture_image failed: {e}");
+            return true;
+        }
+    };
+
+    let small = image::DynamicImage::ImageRgba8(rgba)
+        .resize_exact(THUMB_W, THUMB_H, image::imageops::FilterType::Triangle)
+        .to_luma8();
+    let pixels: Vec<u8> = small.into_raw();
+
+    let result = match last_thumb.as_ref() {
+        None => true,
+        Some(prev) => mean_abs_diff(prev, &pixels) >= STATIC_MAD_THRESHOLD,
+    };
+    *last_thumb = Some(pixels);
+    result
+}
+
+/// Mean absolute difference between two grayscale images, on the 0-255 scale.
+/// Mismatched or empty inputs count as changed (infinite difference).
+fn mean_abs_diff(prev: &[u8], current: &[u8]) -> f32 {
+    if prev.len() != current.len() || current.is_empty() {
+        return f32::INFINITY;
+    }
+    let sum: u32 = prev
+        .iter()
+        .zip(current.iter())
+        .map(|(&a, &b)| (i32::from(a) - i32::from(b)).unsigned_abs())
+        .sum();
+    sum as f32 / current.len() as f32
 }
 
 fn parse_hm(s: &str) -> i32 {
@@ -1319,6 +1415,20 @@ mod tests {
         assert_eq!(idle_seal_end(input, Some(earlier)), input);
     }
 
+    #[test]
+    fn mean_abs_diff_flags_static_and_changing_frames() {
+        // 同样的画面：MAD 为 0（低于静态阈值）。
+        assert_eq!(mean_abs_diff(&[10, 20, 30], &[10, 20, 30]), 0.0);
+        assert!(mean_abs_diff(&[10, 20, 30], &[10, 20, 30]) < STATIC_MAD_THRESHOLD);
+        // 微小噪声：仍低于阈值，不会被当成“画面在变”。
+        assert!(mean_abs_diff(&[10, 20, 30], &[11, 21, 31]) < STATIC_MAD_THRESHOLD);
+        // 明显变化：高于阈值。
+        assert!(mean_abs_diff(&[10, 20, 30], &[60, 70, 80]) >= STATIC_MAD_THRESHOLD);
+        // 长度不一致/空输入按“在变”处理（fail-open）。
+        assert!(mean_abs_diff(&[1, 2], &[1]).is_infinite());
+        assert!(mean_abs_diff(&[], &[]).is_infinite());
+    }
+
     /// 域名落盘的闸：非浏览器 / 开关关 / 内部页 / 无 URL（未抓到或继承，调用方
     /// 传 None）→ None；正常网页取规范化域名。隐私关键词那道闸在调用方的 skip 判定里。
     #[test]
@@ -1540,7 +1650,7 @@ mod tests {
 
     #[tokio::test]
     async fn viewing_past_the_limit_counts_nothing_after_the_last_input() {
-        // 开着视频睡着了：键鼠满一小时没动，最后一次输入以后开始的会话整条删掉
+        // 开着视频睡着了：键鼠满硬上限没动，最后一次输入以后开始的会话整条删掉
         let watching = || FakeIdle {
             idle_secs: PASSIVE_VIEWING_LIMIT_SECS,
             screen_unavailable: false,
@@ -1554,7 +1664,9 @@ mod tests {
         // 最后一次输入之前就开始的会话：只记到最后一次输入
         let t = tick_on(watching(), 180, Local::now() - Duration::minutes(70)).await;
         assert_eq!(t.current, None);
-        assert!((ended_secs_ago(&t.pool, t.id).await - 3600).abs() <= 2);
+        assert!(
+            (ended_secs_ago(&t.pool, t.id).await - PASSIVE_VIEWING_LIMIT_SECS as i64).abs() <= 2
+        );
     }
 
     #[tokio::test]
