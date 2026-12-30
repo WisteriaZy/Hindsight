@@ -38,7 +38,8 @@ jobs:
           node -e "const fs=require('fs');const c=JSON.parse(fs.readFileSync('src-tauri/tauri.conf.json','utf8'));c.bundle.createUpdaterArtifacts=false;c.plugins.updater.endpoints=['https://github.com/WisteriaZy/Hindsight/releases/latest/download/latest.json'];fs.writeFileSync('src-tauri/tauri.fork.conf.json',JSON.stringify(c,null,2));console.log('createUpdaterArtifacts=' + c.bundle.createUpdaterArtifacts + ', updater=' + c.plugins.updater.endpoints);"
 
       - name: Run capture unit tests
-        run: cargo test --manifest-path src-tauri/Cargo.toml --lib capture::
+        run: |
+          cargo test --manifest-path src-tauri/Cargo.toml --lib -- capture::
 
       - name: Build with Tauri
         run: npx tauri build --config src-tauri/tauri.fork.conf.json
