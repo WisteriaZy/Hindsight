@@ -114,6 +114,13 @@ pub enum Error {
         body: String,
     },
 
+    /// The sync folder cannot be created at the address the user entered: the
+    /// folder in the address does not exist, or creating folders is not allowed
+    /// there. `status` is the server's answer to `MKCOL`. The frontend recognizes
+    /// the code in square brackets.
+    #[error("[WEBDAV_CANNOT_CREATE_FOLDER] webdav mkcol returned {status}")]
+    WebDavCannotCreateFolder { status: u16 },
+
     /// 对端清单的 `version` 不认识：那台设备跑的是更新的版本。不按现在的格式硬解。
     #[error("webdav manifest version {0} is not supported")]
     WebDavManifestVersion(u32),
@@ -140,11 +147,6 @@ pub enum Error {
     /// ndjson 文件 UTF-8 解码失败
     #[error("sync ndjson utf8: {0}")]
     SyncUtf8(#[from] std::str::Utf8Error),
-
-    /// 后端给的文件修改时间不是 RFC3339。游标按字符串比较，格式错了整套增量拉取
-    /// 都不可信，所以是整轮失败，不是跳过一个文件。
-    #[error("sync: cloud modified time is not RFC3339: {0}")]
-    SyncTimeFormat(String),
 
     /// A WebDAV `PROPFIND` response that is not the multistatus XML the
     /// protocol defines: the server answered with something else, or the
@@ -242,6 +244,11 @@ pub enum Error {
         expected: String,
         received: String,
     },
+
+    /// 从本地导入 OCR 时，用户选的文件里没有这几个，里面是它们的官方下载地址。
+    /// 没选、没下载完、内容不对，都算没有。
+    #[error("[OCR_FILES_MISSING] not found in the picked files: {}", .0.join(", "))]
+    OcrFilesMissing(Vec<String>),
 
     // ───────────── Plugins ─────────────
     /// manifest.json is not valid JSON or breaks a rule.

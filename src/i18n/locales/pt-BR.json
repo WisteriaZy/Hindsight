@@ -90,25 +90,92 @@
     "close": "Fechar"
   },
   "search": {
-    "subtitle": "Pesquise textos que apareceram na sua tela e vá direto à captura e ao momento.",
-    "placeholder": "Digite palavras-chave, ex. uma frase de uma página que você viu…",
-    "hint": "Os resultados vêm do índice local de OCR das capturas de tela; o conteúdo só se torna pesquisável depois de capturado e reconhecido, e as capturas seguem a configuração de retenção.",
+    "subtitle": "Pesquise textos que apareceram na tela e vá direto à captura daquele momento.",
+    "placeholder": "Pesquisar texto na tela",
     "total": "{{count}} correspondências",
-    "initial": "Digite palavras-chave para pesquisar o que apareceu na sua tela",
     "empty": "Nenhum registro correspondente",
-    "emptyHint": "Tente outras palavras-chave; só é possível encontrar conteúdo que foi capturado e reconhecido.",
-    "loadMore": "Carregar mais (faltam {{count}})",
-    "imageGone": "A captura de tela foi removida",
+    "emptyHint": "Tente outras palavras-chave. Só é possível pesquisar textos reconhecidos nas capturas.",
+    "loadMore": "Carregar mais ({{count}} restantes)",
+    "imageGone": "Captura removida",
     "unavailable": "Pesquisa indisponível: {{message}}",
     "viewerAlt": "Prévia da captura de tela",
-    "locating": "localizando…",
+    "locating": "Localizando…",
     "zoomIn": "Ampliar",
     "zoomOut": "Reduzir",
     "zoomReset": "Redefinir zoom",
     "upgradingPlaceholder": "Atualizando memória de tela…",
     "offPlaceholder": "Memória de tela indisponível",
-    "offTitle": "Busca temporariamente indisponível",
-    "textFallbackNotice": "A captura foi removida pela política de retenção; abaixo está o texto reconhecido na época"
+    "offTitle": "Pesquisa temporariamente indisponível",
+    "textFallbackNotice": "A captura foi removida pela política de retenção. Este é o texto reconhecido naquele momento.",
+    "otherDevice": {
+      "label": "De outro computador",
+      "notice": "A captura está salva em outro computador. Este é o texto reconhecido naquele momento."
+    },
+    "viewer": {
+      "prev": "Captura anterior",
+      "next": "Próxima captura"
+    },
+    "browse": {
+      "day": "Dia",
+      "clock": "Horário",
+      "allDay": "Dia inteiro",
+      "clearClock": "Limpar horário",
+      "presets": {
+        "night": "Madrugada",
+        "morning": "Manhã",
+        "afternoon": "Tarde",
+        "evening": "Noite"
+      },
+      "apps": "Aplicativos",
+      "clearApps": "Limpar aplicativos",
+      "categories": "Categorias",
+      "clearCategories": "Limpar categorias",
+      "picked": "{{what}}: {{names}}",
+      "listSep": ", ",
+      "noRecords": "Nada registrado neste dia",
+      "clearAll": "Limpar filtros",
+      "allApps": "Todos os aplicativos",
+      "showAllApps": "Mostrar todos os aplicativos",
+      "onlyApp": "Apenas {{app}}",
+      "notThatDay": "Você não usou {{app}} neste dia",
+      "windows": "{{count}} janelas",
+      "andMore": "e mais {{count}}",
+      "underMinute": "<1 min",
+      "gap": "{{time}} depois",
+      "nothingThen": "Nada registrado",
+      "notThen": "{{app}} não estava em uso",
+      "noShots": "Sem capturas",
+      "noShotsHere": "Nenhuma captura deste intervalo",
+      "enlarge": "Ampliar",
+      "emptyDay": "Nenhuma captura neste dia",
+      "emptyDayHint": "Apenas as capturas deste computador aparecem aqui. As mais antigas são removidas após o período de retenção.",
+      "otherDeviceHint": "As capturas não são sincronizadas e ficam apenas naquele computador. Mude para este computador para ver as capturas locais.",
+      "errorTitle": "Não foi possível carregar as capturas",
+      "retry": "Tentar novamente"
+    },
+    "range": {
+      "title": "Datas",
+      "all": "Todas as datas",
+      "today": "Hoje",
+      "week": "Últimos 7 dias",
+      "month": "Últimos 30 dias",
+      "clear": "Limpar datas"
+    },
+    "hitMap": {
+      "title": "Onde aparece",
+      "summary": "Em {{days}} dias · {{count}} correspondências",
+      "summaryIn": "Em {{days}} de {{total}} dias · {{count}} correspondências",
+      "hit": "Correspondência",
+      "onlyDay": "Só este dia",
+      "dotLabel": "Correspondência às {{time}}",
+      "dotsLabel": "{{count}} correspondências por volta das {{time}}",
+      "count": "{{count}}",
+      "hintCut": "Mostrando apenas os últimos {{count}} dias com correspondências."
+    },
+    "hit": {
+      "around": "Ir para este momento",
+      "onlyDay": "Só este dia"
+    }
   },
   "settings": {
     "pageTitle": "Configurações",
@@ -150,7 +217,14 @@
       },
       "ocr": {
         "more": "Mais ações do componente de reconhecimento de texto",
-        "uninstall": "Desinstalar componente de reconhecimento de texto"
+        "uninstall": "Desinstalar componente de reconhecimento de texto",
+        "otherWays": "Outras formas de instalar",
+        "import": "Importar de arquivos",
+        "importTitle": "Importar o reconhecimento de texto de arquivos",
+        "importDesc": "Baixe estes arquivos no navegador e depois selecione todos de uma vez. Não tem problema se o nome mudar.",
+        "importPick": "Escolher arquivos",
+        "importTextHint": "O arquivo .txt abre como página no navegador. Pressione Ctrl+S para salvar.",
+        "filesMissing": "Algum arquivo não foi selecionado, não terminou de baixar ou está com o conteúdo errado. Os arquivos acima ainda faltam. Selecione os .nupkg juntos."
       },
       "source": {
         "customDesc": "Baixa dos endereços que você digitou."
@@ -822,11 +896,43 @@
   },
   "appDetail": {
     "loading": "Carregando…",
+    "failed": "Não foi possível carregar o tempo. Nova tentativa em instantes.",
     "untitled": "Sem título",
+    "apps": "Aplicativos",
+    "windows": "Janelas",
+    "back": "Voltar para {{page}}",
+    "websites": "Sites",
+    "versusMore": "+{{delta}} {{label}}",
+    "versusLess": "−{{delta}} {{label}}",
+    "wholeWeek": "Semana inteira",
+    "wholeMonth": "Mês inteiro",
+    "noTitles": "Nenhum título de janela foi registrado.",
+    "notUsed": "Não foi usado neste período.",
+    "untitledWindows": "Janelas sem título",
+    "moreTitles": "+{{more}}",
+    "pickHint": "Escolha uma para ver quando você a usou",
+    "share": "{{percent}}% do app",
+    "rest": "Restante do app",
+    "wholeApp": "Voltar ao app inteiro",
+    "chart": {
+      "hours": "Tempo em cada hora",
+      "window": "Janela",
+      "site": "Site",
+      "page": "Página",
+      "app": "App",
+      "windowTime": "Tempo da janela",
+      "siteTime": "Tempo do site",
+      "pageTime": "Tempo da página",
+      "appTime": "Tempo do app"
+    },
     "ignore": {
       "button": "Ignorar esta janela nas estatísticas",
       "done": "Ignorada — {{count}} registros antigos excluídos",
-      "undo": "Desfazer"
+      "undo": "Desfazer",
+      "what": "Ignorar janelas com “{{keyword}}” no título",
+      "here_one": "Tira {{time}} daqui, de 1 linha",
+      "here_other": "Tira {{time}} daqui, de {{count}} linhas",
+      "always": "Registros antigos e futuros com ele também deixam de contar"
     },
     "sites": {
       "title": "Por site",
@@ -1525,12 +1631,15 @@
         "choosePrompt": "Escolha um serviço na nuvem para sincronizar os dados de atividade entre dispositivos. As capturas de tela nunca são enviadas."
       },
       "stats": {
-        "pending": "{{count}} pendente(s)",
+        "pending_one": "{{count}} arquivo pendente",
+        "pending_other": "{{count}} arquivos pendentes",
         "synced": "Sincronizado · {{when}}",
         "waitingFirst": "Aguardando a primeira sincronização",
-        "deadLetter": "· {{count}} com falha",
+        "deadLetter_one": "· {{count}} arquivo com falha",
+        "deadLetter_other": "· {{count}} arquivos com falha",
         "paused": "Pausado",
-        "pausedPending": "Pausado · {{count}} pendente(s)"
+        "pausedPending_one": "Pausado · {{count}} arquivo pendente",
+        "pausedPending_other": "Pausado · {{count}} arquivos pendentes"
       },
       "editCreds": "Editar credenciais",
       "actions": {
@@ -1573,7 +1682,7 @@
         "notice": "Depois da troca, os registros deste dispositivo são enviados de novo para a nova nuvem. Seus outros dispositivos também precisam trocar para continuar sincronizando entre si. Os dados da nuvem anterior não são apagados."
       },
       "webdav": {
-        "hint": "No Nutstore, o endereço é {{url}}. Use uma senha de aplicativo criada nas configurações da conta no site do Nutstore, não a sua senha de login.",
+        "hint": "No Nutstore, use {{url}} com uma senha de aplicativo gerada nas configurações da conta (não a senha de login).",
         "url": "Endereço do servidor",
         "user": "Nome de usuário",
         "password": "Senha de aplicativo",
@@ -1586,6 +1695,7 @@
           "wrongPassword": "O nome de usuário ou a senha de aplicativo está incorreto.",
           "notHttps": "O endereço deve começar com https://.",
           "invalidUrl": "Este endereço não é válido.",
+          "cannotCreateFolder": "Não foi possível criar uma pasta neste endereço. Verifique se a URL aponta para uma pasta existente (ex.: https://seu-dominio:5006/pasta/) e se a conta tem permissão de escrita.",
           "serverBusy": "A nuvem está limitando o acesso: muitas solicitações em pouco tempo, ou o serviço está temporariamente indisponível. Tente conectar de novo mais tarde.",
           "other": "Não foi possível conectar: {{message}}"
         }

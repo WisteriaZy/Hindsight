@@ -1,7 +1,7 @@
 // ─────────────── InMemoryDriveStore：测试用的 mock Drive ───────────────
 
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use tokio::sync::{Mutex, Semaphore};
 
 use crate::error::{Error, Result};
@@ -31,8 +31,12 @@ pub struct InMemoryDriveStore {
     fail_next_upserts: AtomicU64,
     /// 测试注入：这些文件名下一次 `download` 返回 500，失败一次就从表里删掉。
     fail_next_downloads: Mutex<Vec<String>>,
+    /// 测试注入：下一次 `list_appdata_files` 返回 500。
+    fail_next_list: AtomicBool,
     /// 测试注入：`upsert_by_name` 还能放行几次，用完就停在那里等。默认不限。
     upsert_permits: Semaphore,
+    /// 有几次 `upsert_by_name` 正停在那里等放行。
+    waiting_upserts: AtomicU64,
 }
 
 #[cfg(test)]
@@ -44,13 +48,20 @@ impl InMemoryDriveStore {
             clock: Mutex::new(0),
             fail_next_upserts: AtomicU64::new(0),
             fail_next_downloads: Mutex::new(Vec::new()),
+            fail_next_list: AtomicBool::new(false),
             upsert_permits: Semaphore::new(Semaphore::MAX_PERMITS),
+            waiting_upserts: AtomicU64::new(0),
         }
     }
 
     /// 注入：让文件 `name` 的下一次 [`Self::download`] 失败（500 瞬时错误）。
     pub async fn fail_next_download_of(&self, name: &str) {
         self.fail_next_downloads.lock().await.push(name.to_string());
+    }
+
+    /// 注入：让下一次 [`Self::list_appdata_files`] 失败（500 瞬时错误）。
+    pub fn fail_next_list(&self) {
+        self.fail_next_list.store(true, Ordering::SeqCst);
     }
 
     /// 注入：让接下来 `n` 次 [`Self::upsert_by_name`] 失败（500 瞬时错误）。
@@ -66,6 +77,11 @@ impl InMemoryDriveStore {
         self.upsert_permits.add_permits(n);
     }
 
+    /// 正停在半路的 [`Self::upsert_by_name`] 有几次。
+    pub fn waiting_upserts(&self) -> u64 {
+        self.waiting_upserts.load(Ordering::SeqCst)
+    }
+
     async fn next_modified_time(&self) -> String {
         let mut c = self.clock.lock().await;
         *c += 1;
@@ -76,6 +92,13 @@ impl InMemoryDriveStore {
     }
 
     pub async fn list_appdata_files(&self, modified_after: &str) -> Result<Vec<FileMeta>> {
+        if self.fail_next_list.swap(false, Ordering::SeqCst) {
+            return Err(Error::DriveHttp {
+                stage: "Drive list",
+                status: 500,
+                body: "injected".into(),
+            });
+        }
         let files = self.files.lock().await;
         let mut out: Vec<FileMeta> = files
             .iter()
@@ -84,6 +107,7 @@ impl InMemoryDriveStore {
                 id: id.clone(),
                 name: f.name.clone(),
                 modified_time: f.modified_time.clone(),
+                push_count: None,
                 size: Some(f.content.len() as u64),
             })
             .collect();
@@ -100,6 +124,7 @@ impl InMemoryDriveStore {
                 id: id.clone(),
                 name: f.name.clone(),
                 modified_time: f.modified_time.clone(),
+                push_count: None,
                 size: Some(f.content.len() as u64),
             }))
     }
@@ -128,7 +153,9 @@ impl InMemoryDriveStore {
     }
 
     pub async fn upsert_by_name(&self, name: &str, content: &[u8]) -> Result<String> {
+        self.waiting_upserts.fetch_add(1, Ordering::SeqCst);
         self.upsert_permits.acquire().await.unwrap().forget();
+        self.waiting_upserts.fetch_sub(1, Ordering::SeqCst);
         // 失败注入：配额 > 0 时原子扣减一次并返回 500。checked_sub 在 0 时返回
         // None → try_update Err → 不注入，走正常路径。
         if self

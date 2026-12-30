@@ -1,0 +1,46 @@
+/* Loading, errors and an empty day, inside the card of the day. */
+
+.spin {
+  color: var(--text-muted);
+  animation: browseSpin 0.9s linear infinite;
+}
+
+@keyframes browseSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(8px * var(--density));
+}
+
+.emptyHint {
+  max-width: 420px;
+  margin: 0;
+  font-size: calc(var(--font-size-body-sm) * var(--font-scale));
+  line-height: 1.5;
+  color: var(--text-faint);
+  text-align: center;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.end {
+  margin-left: auto;
+}
+
+.day {
+  transition: opacity 160ms var(--ease-out);
+}
+
+/* The old day stays while the new one loads, faded, so the page does not jump */
+.stale {
+  opacity: 0.55;
+}

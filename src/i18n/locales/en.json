@@ -90,25 +90,92 @@
     "close": "Close"
   },
   "search": {
-    "subtitle": "Search text that has appeared on your screen and jump to the screenshot and moment.",
-    "placeholder": "Type keywords, e.g. a sentence from a page you saw…",
-    "hint": "Results come from the local OCR index of your screenshots; content becomes searchable only after it has been captured and recognized, and screenshots follow the retention setting.",
+    "subtitle": "Find text that appeared on your screen and jump to that moment.",
+    "placeholder": "Search text on screen",
     "total": "{{count}} matches",
-    "initial": "Type keywords to search what has appeared on your screen",
     "empty": "No matching records",
-    "emptyHint": "Try different keywords; only content that was captured and recognized can be found.",
+    "emptyHint": "Try a different keyword. Only text recognized from screenshots can be found.",
     "loadMore": "Load more ({{count}} left)",
-    "imageGone": "Screenshot has been cleaned up",
+    "imageGone": "Screenshot removed",
     "unavailable": "Search unavailable: {{message}}",
     "viewerAlt": "Screenshot preview",
-    "locating": "locating matches…",
+    "locating": "Locating matches…",
     "zoomIn": "Zoom in",
     "zoomOut": "Zoom out",
     "zoomReset": "Reset zoom",
     "upgradingPlaceholder": "Upgrading screen memory…",
     "offPlaceholder": "Screen memory unavailable",
     "offTitle": "Search is temporarily unavailable",
-    "textFallbackNotice": "The screenshot was cleaned up per the retention policy; below is the screen text recognized at the time"
+    "textFallbackNotice": "This screenshot was removed by your retention policy. Showing the text recognized at the time.",
+    "otherDevice": {
+      "label": "From another computer",
+      "notice": "This screenshot is stored on another computer. Showing the text recognized at the time."
+    },
+    "viewer": {
+      "prev": "Previous screenshot",
+      "next": "Next screenshot"
+    },
+    "browse": {
+      "day": "Day",
+      "clock": "Time of day",
+      "allDay": "All day",
+      "clearClock": "Clear time",
+      "presets": {
+        "night": "Night",
+        "morning": "Morning",
+        "afternoon": "Afternoon",
+        "evening": "Evening"
+      },
+      "apps": "Apps",
+      "clearApps": "Clear apps",
+      "categories": "Categories",
+      "clearCategories": "Clear categories",
+      "picked": "{{what}}: {{names}}",
+      "listSep": ", ",
+      "noRecords": "Nothing was recorded on this day",
+      "clearAll": "Clear filters",
+      "allApps": "All apps",
+      "showAllApps": "Show all apps",
+      "onlyApp": "{{app}} only",
+      "notThatDay": "{{app}} was not used on this day",
+      "windows": "{{count}} windows",
+      "andMore": "+{{count}} more",
+      "underMinute": "<1 min",
+      "gap": "{{time}} later",
+      "nothingThen": "Nothing recorded",
+      "notThen": "{{app}} not in use",
+      "noShots": "No screenshots",
+      "noShotsHere": "No screenshots from this time",
+      "enlarge": "Enlarge",
+      "emptyDay": "No screenshots on this day",
+      "emptyDayHint": "Only screenshots from this computer appear here. Older screenshots are removed after the retention period.",
+      "otherDeviceHint": "Screenshots don't sync and stay on that computer. Switch to this computer to view local screenshots.",
+      "errorTitle": "Couldn't load screenshots",
+      "retry": "Try again"
+    },
+    "range": {
+      "title": "Dates",
+      "all": "All dates",
+      "today": "Today",
+      "week": "Last 7 days",
+      "month": "Last 30 days",
+      "clear": "Clear dates"
+    },
+    "hitMap": {
+      "title": "Where it appears",
+      "summary": "{{days}} days · {{count}} matches",
+      "summaryIn": "{{days}} of {{total}} days · {{count}} matches",
+      "hit": "Match",
+      "onlyDay": "Only this day",
+      "dotLabel": "Match at {{time}}",
+      "dotsLabel": "{{count}} matches around {{time}}",
+      "count": "{{count}}",
+      "hintCut": "Showing the {{count}} most recent days with matches."
+    },
+    "hit": {
+      "around": "Jump to this moment",
+      "onlyDay": "Only this day"
+    }
   },
   "settings": {
     "pageTitle": "Settings",
@@ -150,7 +217,14 @@
       },
       "ocr": {
         "more": "More actions for the text recognition component",
-        "uninstall": "Uninstall text recognition component"
+        "uninstall": "Uninstall text recognition component",
+        "otherWays": "Other ways to install",
+        "import": "Import from files",
+        "importTitle": "Import text recognition from files",
+        "importDesc": "Download the files below in your browser, then select all of them at once. Renamed files work too.",
+        "importPick": "Choose files",
+        "importTextHint": "The .txt file opens as a page in the browser. Press Ctrl+S to save it.",
+        "filesMissing": "Some files were not selected, did not finish downloading, or have the wrong content. The files above are still missing. Select the .nupkg files together."
       },
       "source": {
         "customDesc": "Downloads from the addresses you entered."
@@ -822,11 +896,43 @@
   },
   "appDetail": {
     "loading": "Loading…",
+    "failed": "Couldn't load the time. Trying again soon.",
     "untitled": "Untitled",
+    "apps": "Apps",
+    "windows": "Windows",
+    "back": "Back to {{page}}",
+    "websites": "Websites",
+    "versusMore": "+{{delta}} {{label}}",
+    "versusLess": "−{{delta}} {{label}}",
+    "wholeWeek": "Whole week",
+    "wholeMonth": "Whole month",
+    "noTitles": "No window titles were recorded.",
+    "notUsed": "Not used in this period.",
+    "untitledWindows": "Windows with no title",
+    "moreTitles": "+{{more}} more",
+    "pickHint": "Pick one to see when you used it",
+    "share": "{{percent}}% of the app",
+    "rest": "Rest of the app",
+    "wholeApp": "Back to the whole app",
+    "chart": {
+      "hours": "Time in each hour",
+      "window": "Window",
+      "site": "Website",
+      "page": "Page",
+      "app": "App",
+      "windowTime": "Window time",
+      "siteTime": "Website time",
+      "pageTime": "Page time",
+      "appTime": "App time"
+    },
     "ignore": {
       "button": "Exclude this window from stats",
       "done": "Ignored — {{count}} past records excluded",
-      "undo": "Undo"
+      "undo": "Undo",
+      "what": "Ignore windows with “{{keyword}}” in the title",
+      "here_one": "Removes {{time}} here, from 1 row",
+      "here_other": "Removes {{time}} here, from {{count}} rows",
+      "always": "Past and future records with it stop counting too"
     },
     "sites": {
       "title": "By site",
@@ -1525,12 +1631,15 @@
         "choosePrompt": "Choose a cloud service to sync activity data across devices. Screenshots are never uploaded."
       },
       "stats": {
-        "pending": "{{count}} pending",
+        "pending_one": "{{count}} file pending",
+        "pending_other": "{{count}} files pending",
         "synced": "Synced · {{when}}",
         "waitingFirst": "Waiting for first sync",
-        "deadLetter": "· {{count}} failed",
+        "deadLetter_one": "· {{count}} file failed",
+        "deadLetter_other": "· {{count}} files failed",
         "paused": "Paused",
-        "pausedPending": "Paused · {{count}} pending"
+        "pausedPending_one": "Paused · {{count}} file pending",
+        "pausedPending_other": "Paused · {{count}} files pending"
       },
       "editCreds": "Edit credentials",
       "actions": {
@@ -1573,7 +1682,7 @@
         "notice": "After the change, this device's records are uploaded again to the new cloud. Your other devices must change too to keep syncing with each other. Data in the old cloud is not deleted."
       },
       "webdav": {
-        "hint": "For Nutstore, the address is {{url}}. Use an app password created in the account settings on Nutstore's website, not your sign-in password.",
+        "hint": "For Nutstore, use {{url}} with an app password from your account settings (not your login password).",
         "url": "Server address",
         "user": "User name",
         "password": "App password",
@@ -1586,6 +1695,7 @@
           "wrongPassword": "The user name or app password is wrong.",
           "notHttps": "The address must start with https://.",
           "invalidUrl": "This address is not valid.",
+          "cannotCreateFolder": "Could not create a folder at this address. Make sure the URL points to an existing folder (e.g. https://your-domain:5006/folder/) and the account has write permission.",
           "serverBusy": "The cloud is limiting access: too many requests in a short time, or the service is briefly unavailable. Try connecting again later.",
           "other": "Could not connect: {{message}}"
         }

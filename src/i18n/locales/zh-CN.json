@@ -90,25 +90,92 @@
     "close": "关闭"
   },
   "search": {
-    "subtitle": "搜索屏幕上出现过的文字，定位到当时的截图与时间。",
-    "placeholder": "输入关键词，如看过的网页里的一句话…",
-    "hint": "结果来自截图的本地文字识别索引；内容需先被截图并完成识别才能搜到，截图本身受保留时长限制。",
+    "subtitle": "搜索屏幕上出现过的文字，找到当时的截图。",
+    "placeholder": "搜索屏幕上的文字",
     "total": "共 {{count}} 条匹配",
-    "initial": "输入关键词，搜索你屏幕上出现过的内容",
     "empty": "没有匹配的记录",
-    "emptyHint": "换个关键词试试；只有已被截图并完成文字识别的内容才能搜到。",
+    "emptyHint": "换个关键词试试。只有已截图并识别出的文字才能搜到。",
     "loadMore": "加载更多（还有 {{count}} 条）",
     "imageGone": "截图已被清理",
     "unavailable": "搜索不可用：{{message}}",
     "viewerAlt": "截图预览",
-    "locating": "定位命中中…",
+    "locating": "正在定位…",
     "zoomIn": "放大",
     "zoomOut": "缩小",
     "zoomReset": "重置缩放",
     "upgradingPlaceholder": "屏幕记忆升级中…",
     "offPlaceholder": "屏幕记忆暂不可用",
     "offTitle": "搜索暂不可用",
-    "textFallbackNotice": "截图已按保留策略清理,以下为当时识别的屏幕文字"
+    "textFallbackNotice": "截图已按保留策略清理，以下是当时识别的屏幕文字。",
+    "otherDevice": {
+      "label": "来自另一台电脑",
+      "notice": "截图保存在另一台电脑上，以下是当时识别的屏幕文字。"
+    },
+    "viewer": {
+      "prev": "上一张截图",
+      "next": "下一张截图"
+    },
+    "browse": {
+      "day": "日期",
+      "clock": "时段",
+      "allDay": "全天",
+      "clearClock": "清除时段",
+      "presets": {
+        "night": "凌晨",
+        "morning": "上午",
+        "afternoon": "下午",
+        "evening": "晚上"
+      },
+      "apps": "应用",
+      "clearApps": "清除应用",
+      "categories": "分类",
+      "clearCategories": "清除分类",
+      "picked": "{{what}}：{{names}}",
+      "listSep": "、",
+      "noRecords": "这一天没有记录",
+      "clearAll": "清除筛选",
+      "allApps": "全部应用",
+      "showAllApps": "显示全部应用",
+      "onlyApp": "仅显示 {{app}}",
+      "notThatDay": "这一天没有用过 {{app}}",
+      "windows": "{{count}} 个窗口",
+      "andMore": "等 {{total}} 个",
+      "underMinute": "<1 分钟",
+      "gap": "间隔 {{time}}",
+      "nothingThen": "没有记录",
+      "notThen": "未使用 {{app}}",
+      "noShots": "没有截图",
+      "noShotsHere": "这一段没有截图",
+      "enlarge": "放大",
+      "emptyDay": "这一天没有截图",
+      "emptyDayHint": "仅显示这台电脑的截图。超过保留期限的截图会自动清理。",
+      "otherDeviceHint": "截图不会同步，仅保存在那台电脑上。切换到这台电脑可查看本地截图。",
+      "errorTitle": "读取截图失败",
+      "retry": "重试"
+    },
+    "range": {
+      "title": "日期",
+      "all": "全部日期",
+      "today": "今天",
+      "week": "最近 7 天",
+      "month": "最近 30 天",
+      "clear": "清除日期"
+    },
+    "hitMap": {
+      "title": "匹配分布",
+      "summary": "{{days}} 天出现过 · 共 {{count}} 处",
+      "summaryIn": "{{total}} 天里有 {{days}} 天出现过 · 共 {{count}} 处",
+      "hit": "匹配",
+      "onlyDay": "只看这一天",
+      "dotLabel": "{{time}} 的匹配",
+      "dotsLabel": "{{time}} 前后 {{count}} 处匹配",
+      "count": "{{count}} 处",
+      "hintCut": "仅显示最近 {{count}} 个有匹配的日期"
+    },
+    "hit": {
+      "around": "跳到这一刻",
+      "onlyDay": "只看这一天"
+    }
   },
   "settings": {
     "pageTitle": "设置",
@@ -150,7 +217,14 @@
       },
       "ocr": {
         "more": "文字识别组件的更多操作",
-        "uninstall": "卸载文字识别组件"
+        "uninstall": "卸载文字识别组件",
+        "otherWays": "其他安装方式",
+        "import": "从文件导入",
+        "importTitle": "从文件导入文字识别组件",
+        "importDesc": "先用浏览器下载下面的文件，再一次全部选上。文件改过名也能认出来。",
+        "importPick": "选择文件",
+        "importTextHint": ".txt 文件会直接显示在浏览器里，要按 Ctrl+S 保存。",
+        "filesMissing": "有的文件没选上、没下载完整，或者内容不对。上面是还缺的文件，其中的 .nupkg 要一起选。"
       },
       "source": {
         "customDesc": "从你填的地址下载。"
@@ -822,11 +896,42 @@
   },
   "appDetail": {
     "loading": "加载中…",
+    "failed": "没查到用时，稍后会自动再试",
     "untitled": "无标题",
+    "apps": "应用",
+    "windows": "窗口",
+    "back": "返回{{page}}",
+    "websites": "网站",
+    "versusMore": "{{label}}多 {{delta}}",
+    "versusLess": "{{label}}少 {{delta}}",
+    "wholeWeek": "看整周",
+    "wholeMonth": "看整月",
+    "noTitles": "没有记录到窗口标题",
+    "notUsed": "这段时间没用过",
+    "untitledWindows": "没有标题的窗口",
+    "moreTitles": "等 {{total}} 个标题",
+    "pickHint": "点一行，看它什么时候用的",
+    "share": "占应用 {{percent}}%",
+    "rest": "应用其余",
+    "wholeApp": "看整个应用",
+    "chart": {
+      "hours": "每小时用时",
+      "window": "窗口",
+      "site": "网站",
+      "page": "页面",
+      "app": "应用",
+      "windowTime": "窗口用时",
+      "siteTime": "网站用时",
+      "pageTime": "页面用时",
+      "appTime": "应用用时"
+    },
     "ignore": {
       "button": "从统计中忽略此窗口",
       "done": "已忽略，{{count}} 条历史记录已排除",
-      "undo": "撤销"
+      "undo": "撤销",
+      "what": "忽略标题里有「{{keyword}}」的窗口",
+      "here": "这里会少 {{time}}，涉及 {{count}} 行",
+      "always": "以前和以后的记录里有它的，也不再计入统计"
     },
     "sites": {
       "title": "按网站",
@@ -1520,12 +1625,12 @@
         "choosePrompt": "选一个云服务，在多台设备间同步活动数据。截图不上传。"
       },
       "stats": {
-        "pending": "待发送 {{count}}",
+        "pending_other": "待发送 {{count}} 个文件",
         "synced": "已同步 · {{when}}",
         "waitingFirst": "等待首次同步",
-        "deadLetter": "· {{count}} 条失败",
+        "deadLetter_other": "· {{count}} 个文件失败",
         "paused": "已暂停",
-        "pausedPending": "已暂停 · 待发送 {{count}}"
+        "pausedPending_other": "已暂停 · 待发送 {{count}} 个文件"
       },
       "editCreds": "改凭证",
       "actions": {
@@ -1568,7 +1673,7 @@
         "notice": "更换后，本机的记录会重新上传到新的云；其他设备也要换过来，才能继续互相同步。原来那边的数据不会删。"
       },
       "webdav": {
-        "hint": "坚果云的地址是 {{url}}。密码请用在坚果云网页的账户设置里生成的应用密码，不是登录密码。",
+        "hint": "坚果云请填 {{url}}，并用网页端生成的应用密码（非登录密码）。",
         "url": "服务器地址",
         "user": "用户名",
         "password": "应用密码",
@@ -1581,6 +1686,7 @@
           "wrongPassword": "用户名或应用密码不对。",
           "notHttps": "地址要以 https:// 开头。",
           "invalidUrl": "地址格式不对。",
+          "cannotCreateFolder": "无法在此地址下创建文件夹。请确认地址指向已存在的文件夹（如 https://域名:5006/文件夹/），且账号有写入权限。",
           "serverBusy": "云端限制了访问：短时间内请求太多，或服务暂时不可用。请过一阵再连接。",
           "other": "连接失败：{{message}}"
         }

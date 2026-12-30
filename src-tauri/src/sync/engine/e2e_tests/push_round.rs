@@ -9,9 +9,10 @@ use chrono::{DateTime, Duration, Local};
 use super::fixtures::{
     count_for_device, enable_ai_summaries_sync, enable_optional_sync, enqueue_entity, gets_since,
     insert_sealed, insert_two_memory_sessions, make_device, make_the_icons_file_fail_to_build,
-    make_webdav_device, outbox_count, outbox_entities, publish_version_file, webdav_day_file,
+    make_webdav_device, outbox_count, outbox_entities, publish_version_file, wait_until,
     TestDevice,
 };
+use crate::repo::sync::outbox::enqueue_every_file;
 use crate::repo::sync::sync_cursor;
 use crate::storage::SqliteResultExt;
 use crate::sync::cloud::drive::{DriveClient, InMemoryDriveStore};
@@ -28,15 +29,73 @@ fn drive_day_file(device_id: &str, day: DateTime<Local>) -> String {
     )
 }
 
-/// 一轮 push 返回出队的行数：传上去的加上丢掉的。两行活动在同一个文件里，算两行；
-/// 认不出的一行丢掉，算一行。
+/// 正在上传今天的文件时又记下一条活动：这一轮传的内容里没有它，下一轮要再传一次。
+#[tokio::test]
+async fn a_change_made_during_an_upload_goes_out_next_round() {
+    let drive = Arc::new(InMemoryDriveStore::new());
+    let a = make_device("device-a", drive.clone()).await;
+    publish_version_file(&a).await;
+    let now = Local::now();
+    insert_sealed(&a, "Code", now, 30).await;
+
+    // 停在上传今天的文件这一步：内容已经生成，还没传上去
+    drive.allow_upserts(0);
+    let engine = Arc::clone(&a.engine);
+    let push = tokio::spawn(async move {
+        super::super::push::PushRound::run(&engine.inner, &engine.cloud(), None).await
+    });
+    wait_until("上传卡在半路", async || drive.waiting_upserts() == 1).await;
+    insert_sealed(&a, "Chrome", now, 60).await;
+    drive.allow_upserts(100);
+    push.await.unwrap().unwrap();
+
+    assert_eq!(a.engine.status().await.pending, 1, "途中的改动还等着上传");
+    a.engine.sync_now().await.unwrap();
+    let files = drive.list_appdata_files("").await.unwrap();
+    let today = files
+        .iter()
+        .find(|f| f.name == drive_day_file("device-a", now))
+        .unwrap();
+    let body = String::from_utf8(drive.download(&today.id).await.unwrap()).unwrap();
+    assert!(body.contains("Chrome"), "{body}");
+}
+
+/// 用了很久才连云端：每天都有几百次改动，连接时全部文件排队，后台一轮就传完。
+#[tokio::test]
+async fn months_of_changes_upload_in_one_round() {
+    let drive = Arc::new(InMemoryDriveStore::new());
+    let a = make_device("device-a", drive.clone()).await;
+    let now = Local::now();
+    for day in 0..120 {
+        for _ in 0..5 {
+            insert_sealed(&a, "Code", now - Duration::days(day), 1).await;
+        }
+    }
+    a.pool
+        .0
+        .call(|conn| enqueue_every_file(conn, "device-a").db())
+        .await
+        .unwrap();
+    assert_eq!(a.engine.status().await.pending, 127, "120 天，加 7 张整表");
+
+    super::super::push::PushRound::run(&a.engine.inner, &a.engine.cloud(), None)
+        .await
+        .unwrap();
+
+    assert_eq!(a.engine.status().await.pending, 0);
+    let files = drive.list_appdata_files("").await.unwrap();
+    let days = files.iter().filter(|f| f.name.contains(".activities."));
+    assert_eq!(days.count(), 120);
+}
+
+/// 一轮 push 返回出队的行数：传上去的加上丢掉的。两天的活动各一行，认不出的一行丢掉。
 #[tokio::test]
 async fn a_push_round_returns_the_rows_it_uploaded_and_dropped() {
     let drive = Arc::new(InMemoryDriveStore::new());
     let a = make_device("device-a", drive).await;
     let now = Local::now();
     insert_sealed(&a, "Code", now, 30).await;
-    insert_sealed(&a, "Chrome", now, 60).await;
+    insert_sealed(&a, "Chrome", now - Duration::days(1), 60).await;
     enqueue_entity(&a, "no_such_entity", "1").await;
 
     let removed = super::super::push::PushRound::run(&a.engine.inner, &a.engine.cloud(), None)
@@ -307,55 +366,32 @@ async fn legacy_cloud_files_are_cleaned_up_once_per_launch() {
     assert!(drive.find_by_name(legacy).await.unwrap().is_none());
 }
 
-/// 清理旧文件失败（列文件时读不到 B 的 manifest 文件）：这一轮照常上传，下一轮再清理；
-/// 清理成功以后不再清理。
+/// 清理旧文件失败（列文件时出错）：这一轮照常上传，下一轮再清理。
 #[tokio::test]
-async fn webdav_a_failed_legacy_cleanup_does_not_stop_the_push_and_runs_again() {
-    /// 第 `from` 条调用往后有没有读 B 的 manifest 文件。push 只有清理旧文件时才列别的设备的文件。
-    async fn read_b_manifest_since(dav: &FakeDav, from: usize) -> bool {
-        gets_since(dav, from)
-            .await
-            .contains(&"manifest.device-b.json".to_string())
-    }
-
-    let dav = Arc::new(FakeDav::new());
-    let a = make_webdav_device("device-a", dav.clone()).await;
-    let b = make_webdav_device("device-b", dav.clone()).await;
-    b.engine.sync_now().await.unwrap();
+async fn a_failed_legacy_cleanup_does_not_stop_the_push_and_runs_again() {
+    let drive = Arc::new(InMemoryDriveStore::new());
+    let a = make_device("device-a", drive.clone()).await;
+    let legacy = "device.device-a.process_paths.json";
+    drive.upsert_by_name(legacy, b"{}").await.unwrap();
     let today = Local::now();
     insert_sealed(&a, "Code", today, 30).await;
     let cloud = a.engine.cloud();
 
-    dav.fail_gets_under(Some(("manifest.device-b.json", 500)))
-        .await;
-    let from = dav.calls().await.len();
+    drive.fail_next_list();
     super::super::push::PushRound::run(&a.engine.inner, &cloud, None)
         .await
         .expect("清理失败不影响上传");
-    assert!(read_b_manifest_since(&dav, from).await);
-    assert!(dav
-        .file(&webdav_day_file("device-a", today))
-        .await
-        .is_some());
+    assert!(drive.find_by_name(legacy).await.unwrap().is_some());
+    let day_file = drive_day_file("device-a", today);
+    assert!(drive.find_by_name(&day_file).await.unwrap().is_some());
     assert_eq!(outbox_count(&a.pool).await, 0);
 
-    dav.fail_gets_under(None).await;
-    let from = dav.calls().await.len();
     super::super::push::PushRound::run(&a.engine.inner, &cloud, None)
         .await
         .unwrap();
     assert!(
-        read_b_manifest_since(&dav, from).await,
+        drive.find_by_name(legacy).await.unwrap().is_none(),
         "上一轮失败了，这一轮再清理"
-    );
-
-    let from = dav.calls().await.len();
-    super::super::push::PushRound::run(&a.engine.inner, &cloud, None)
-        .await
-        .unwrap();
-    assert!(
-        !read_b_manifest_since(&dav, from).await,
-        "清理成功以后不再清理"
     );
 }
 

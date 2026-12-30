@@ -19,7 +19,7 @@ pub(crate) struct FileName {
     pub(crate) kind: FileKind,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum FileKind {
     /// One file per day: the date the rows belong to.
     Activities(NaiveDate),
@@ -46,7 +46,7 @@ pub(crate) enum FileKind {
 }
 
 /// Which dataset a file belongs to. A dataset is a group of files pulled together,
-/// each with its own pull cursor. Core, website rules and super-categories are
+/// each with its own pull progress. Core, website rules and super-categories are
 /// always on; AI summaries, chat and memory follow their settings switches (ADR-0006).
 ///
 /// A new variant also goes into [`Self::ALL`]: a round syncs only the datasets

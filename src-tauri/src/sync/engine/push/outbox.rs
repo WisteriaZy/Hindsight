@@ -1,7 +1,7 @@
 //! Outbox push: finds which cloud files are dirty from a batch of outbox rows,
 //! uploads these files, then deletes their rows.
 
-use std::collections::HashMap;
+use std::collections::BTreeMap;
 
 use serde_json::Value;
 
@@ -14,6 +14,13 @@ use crate::sync::engine::enabled_datasets;
 use crate::sync::file_name::FileKind;
 
 const PUSH_BATCH_SIZE: usize = 200;
+
+/// The round ends after this many files in a row fail to upload.
+///
+/// One failure may come from the file itself. Several in a row usually come from the server,
+/// and more uploads only waste requests. For example, Nutstore answers 403 for every file
+/// once the account has used up its traffic.
+const MAX_CONSECUTIVE_FAILURES: usize = 3;
 
 impl PushRound<'_> {
     /// Reads a batch of due outbox rows, uploads each dirty file, and returns
@@ -59,6 +66,7 @@ impl PushRound<'_> {
         let mut uploaded = 0;
         let mut failed_ids: Vec<i64> = Vec::new();
         let mut last_err: Option<Error> = None;
+        let mut consecutive_failures = 0;
 
         for (kind, ids) in files {
             let name = self.file_name(&kind);
@@ -80,15 +88,18 @@ impl PushRound<'_> {
                     // uploaded are not uploaded again.
                     outbox::delete(&inner.pool, &ids).await?;
                     uploaded += ids.len();
+                    consecutive_failures = 0;
                 }
                 Err(e) => {
                     log::warn!("failed to upload {}: {e}", name);
                     failed_ids.extend(&ids);
+                    consecutive_failures += 1;
                     // A failure the user has to fix (out of space, expired account,
                     // invalid credential) stops the other files too: end the round
                     // here instead of sending requests that will fail. So does a
                     // server that asks us to slow down (ServerBusy).
-                    let stop = cloud.failure_kind(&e) != FailureKind::Transient;
+                    let stop = cloud.failure_kind(&e) != FailureKind::Transient
+                        || consecutive_failures == MAX_CONSECUTIVE_FAILURES;
                     last_err = Some(e);
                     if stop {
                         break;
@@ -129,8 +140,10 @@ impl PushRound<'_> {
 /// Callers must delete `unknown_ids` from `sync_outbox`. Batches are read from
 /// the lowest `id` with a fixed limit, so leaving unmapped rows behind would
 /// read them first every round and crowd out later rows.
-fn dirty_files(rows: &[OutboxRow]) -> (HashMap<FileKind, Vec<i64>>, Vec<i64>) {
-    let mut files: HashMap<FileKind, Vec<i64>> = HashMap::new();
+fn dirty_files(rows: &[OutboxRow]) -> (BTreeMap<FileKind, Vec<i64>>, Vec<i64>) {
+    // Files upload in the order of this map. A `HashMap` has a different order on
+    // every run, so a failure could not be reproduced.
+    let mut files: BTreeMap<FileKind, Vec<i64>> = BTreeMap::new();
     let mut unknown_ids: Vec<i64> = Vec::new();
     for row in rows {
         match from_outbox(row) {

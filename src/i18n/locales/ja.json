@@ -90,25 +90,92 @@
     "close": "閉じる"
   },
   "search": {
-    "subtitle": "画面に表示された文字を検索し、当時のスクリーンショットと時刻にたどり着けます。",
-    "placeholder": "キーワードを入力（見たページの一文など）…",
-    "hint": "結果はスクリーンショットのローカル文字認識索引によるものです。撮影と認識が済んだ内容だけが検索でき、スクリーンショット自体は保持期間の設定に従います。",
+    "subtitle": "画面に表示された文字から、その時のスクリーンショットを探せます。",
+    "placeholder": "画面に表示された文字を検索",
     "total": "{{count}} 件ヒット",
-    "initial": "キーワードを入力して、画面に表示された内容を検索",
     "empty": "一致する記録はありません",
-    "emptyHint": "別のキーワードをお試しください。撮影され文字認識が済んだ内容のみ検索できます。",
+    "emptyHint": "別のキーワードをお試しください。スクリーンショットから文字認識された内容のみ検索できます。",
     "loadMore": "さらに読み込む（残り {{count}} 件）",
     "imageGone": "スクリーンショットは削除済み",
     "unavailable": "検索を利用できません：{{message}}",
     "viewerAlt": "スクリーンショットのプレビュー",
-    "locating": "一致箇所を特定中…",
+    "locating": "該当箇所を検索中…",
     "zoomIn": "拡大",
     "zoomOut": "縮小",
     "zoomReset": "ズームをリセット",
     "upgradingPlaceholder": "画面メモリをアップグレード中…",
     "offPlaceholder": "画面メモリは利用できません",
     "offTitle": "検索は一時的に利用できません",
-    "textFallbackNotice": "スクリーンショットは保持ポリシーにより削除済みです。以下は当時認識された画面テキストです"
+    "textFallbackNotice": "スクリーンショットは保持ポリシーにより削除済みです。以下は当時認識されたテキストです。",
+    "otherDevice": {
+      "label": "別のパソコンから",
+      "notice": "スクリーンショットは別のパソコンに保存されています。以下は当時認識されたテキストです。"
+    },
+    "viewer": {
+      "prev": "前のスクリーンショット",
+      "next": "次のスクリーンショット"
+    },
+    "browse": {
+      "day": "日付",
+      "clock": "時間帯",
+      "allDay": "終日",
+      "clearClock": "時間帯をクリア",
+      "presets": {
+        "night": "深夜",
+        "morning": "午前",
+        "afternoon": "午後",
+        "evening": "夜"
+      },
+      "apps": "アプリ",
+      "clearApps": "アプリをクリア",
+      "categories": "カテゴリ",
+      "clearCategories": "カテゴリをクリア",
+      "picked": "{{what}}：{{names}}",
+      "listSep": "、",
+      "noRecords": "この日の記録はありません",
+      "clearAll": "絞り込みをクリア",
+      "allApps": "すべてのアプリ",
+      "showAllApps": "すべてのアプリを表示",
+      "onlyApp": "{{app}} のみ",
+      "notThatDay": "この日は {{app}} を使っていません",
+      "windows": "{{count}} 個のウィンドウ",
+      "andMore": "ほか {{count}} 件",
+      "underMinute": "1 分未満",
+      "gap": "{{time}}後",
+      "nothingThen": "記録なし",
+      "notThen": "{{app}} は未使用",
+      "noShots": "スクリーンショットなし",
+      "noShotsHere": "この時間帯のスクリーンショットはありません",
+      "enlarge": "拡大",
+      "emptyDay": "この日のスクリーンショットはありません",
+      "emptyDayHint": "このパソコンのスクリーンショットのみ表示されます。保持期間を過ぎたものは削除されます。",
+      "otherDeviceHint": "スクリーンショットは同期されず、そのパソコンにのみ保存されます。このパソコンを選ぶと、ローカルのスクリーンショットを表示できます。",
+      "errorTitle": "スクリーンショットを読み込めません",
+      "retry": "再試行"
+    },
+    "range": {
+      "title": "日付",
+      "all": "すべての日付",
+      "today": "今日",
+      "week": "過去 7 日",
+      "month": "過去 30 日",
+      "clear": "日付をクリア"
+    },
+    "hitMap": {
+      "title": "ヒットの分布",
+      "summary": "{{days}} 日に出現 · 計 {{count}} か所",
+      "summaryIn": "{{total}} 日のうち {{days}} 日に出現 · 計 {{count}} か所",
+      "hit": "ヒット",
+      "onlyDay": "この日だけ表示",
+      "dotLabel": "{{time}} のヒット",
+      "dotsLabel": "{{time}} 前後のヒット {{count}} か所",
+      "count": "{{count}} か所",
+      "hintCut": "ヒットのある直近 {{count}} 日のみ表示しています。"
+    },
+    "hit": {
+      "around": "この時刻へ移動",
+      "onlyDay": "この日だけ表示"
+    }
   },
   "settings": {
     "pageTitle": "設定",
@@ -150,7 +217,14 @@
       },
       "ocr": {
         "more": "文字認識コンポーネントのその他の操作",
-        "uninstall": "文字認識コンポーネントをアンインストール"
+        "uninstall": "文字認識コンポーネントをアンインストール",
+        "otherWays": "その他のインストール方法",
+        "import": "ファイルからインポート",
+        "importTitle": "文字認識コンポーネントをファイルからインポート",
+        "importDesc": "下のファイルをブラウザでダウンロードしてから、すべてまとめて選択してください。ファイル名が変わっていても問題ありません。",
+        "importPick": "ファイルを選択",
+        "importTextHint": ".txt ファイルはブラウザにそのまま表示されます。Ctrl+S で保存してください。",
+        "filesMissing": "選択されていない、ダウンロードが完了していない、または内容が正しくないファイルがあります。上のファイルがまだ足りません。.nupkg はまとめて選択してください。"
       },
       "source": {
         "customDesc": "入力したアドレスからダウンロードします。"
@@ -822,11 +896,42 @@
   },
   "appDetail": {
     "loading": "読み込み中…",
+    "failed": "使用時間を読み込めませんでした。しばらくすると再試行します",
     "untitled": "無題",
+    "apps": "アプリ",
+    "windows": "ウィンドウ",
+    "back": "{{page}}に戻る",
+    "websites": "サイト",
+    "versusMore": "{{label}} +{{delta}}",
+    "versusLess": "{{label}} −{{delta}}",
+    "wholeWeek": "週全体を見る",
+    "wholeMonth": "月全体を見る",
+    "noTitles": "ウィンドウのタイトルは記録されていません",
+    "notUsed": "この期間は使っていません",
+    "untitledWindows": "タイトルのないウィンドウ",
+    "moreTitles": "ほか {{more}} 件",
+    "pickHint": "行を選ぶと、いつ使ったかが見られます",
+    "share": "アプリの {{percent}}%",
+    "rest": "アプリの残り",
+    "wholeApp": "アプリ全体を見る",
+    "chart": {
+      "hours": "1 時間ごとの使用時間",
+      "window": "ウィンドウ",
+      "site": "サイト",
+      "page": "ページ",
+      "app": "アプリ",
+      "windowTime": "ウィンドウの時間",
+      "siteTime": "サイトの時間",
+      "pageTime": "ページの時間",
+      "appTime": "アプリの時間"
+    },
     "ignore": {
       "button": "このウィンドウを統計から除外",
       "done": "除外しました — 過去の記録 {{count}} 件を統計から外しました",
-      "undo": "元に戻す"
+      "undo": "元に戻す",
+      "what": "タイトルに「{{keyword}}」を含むウィンドウを除外",
+      "here": "ここから {{time}} 減ります（{{count}} 行）",
+      "always": "過去と今後の記録も、含むものは統計に入りません"
     },
     "sites": {
       "title": "サイト別",
@@ -1520,12 +1625,12 @@
         "choosePrompt": "クラウドサービスを選ぶと、複数のデバイス間でアクティビティデータを同期します。スクリーンショットはアップロードされません。"
       },
       "stats": {
-        "pending": "保留中 {{count}} 件",
+        "pending_other": "未送信のファイル {{count}} 件",
         "synced": "同期済み · {{when}}",
         "waitingFirst": "初回同期を待機中",
-        "deadLetter": "· 失敗 {{count}} 件",
+        "deadLetter_other": "· 失敗したファイル {{count}} 件",
         "paused": "一時停止中",
-        "pausedPending": "一時停止中 · 保留中 {{count}} 件"
+        "pausedPending_other": "一時停止中 · 未送信のファイル {{count}} 件"
       },
       "editCreds": "認証情報を編集",
       "actions": {
@@ -1568,7 +1673,7 @@
         "notice": "変更すると、このデバイスの記録は新しいクラウドにもう一度アップロードされます。互いに同期を続けるには、ほかのデバイスも同じサービスに変更してください。元のクラウドのデータは削除されません。"
       },
       "webdav": {
-        "hint": "Nutstore（坚果云）のアドレスは {{url}} です。パスワードには、ログインパスワードではなく、Nutstore のウェブサイトのアカウント設定で作成したアプリパスワードを使ってください。",
+        "hint": "Nutstore（坚果云）は {{url}} を使い、Web のアカウント設定で作成したアプリパスワードを入力してください（ログインパスワード不可）。",
         "url": "サーバーのアドレス",
         "user": "ユーザー名",
         "password": "アプリパスワード",
@@ -1581,6 +1686,7 @@
           "wrongPassword": "ユーザー名またはアプリパスワードが正しくありません。",
           "notHttps": "アドレスは https:// で始めてください。",
           "invalidUrl": "アドレスの形式が正しくありません。",
+          "cannotCreateFolder": "このアドレスにフォルダを作成できません。既存のフォルダを指す URL（例：https://ドメイン:5006/フォルダ/）か、アカウントに書き込み権限があるか確認してください。",
           "serverBusy": "クラウド側でアクセスが制限されています（短時間のリクエストが多すぎるか、サービスが一時的に利用できません）。しばらくしてからもう一度接続してください。",
           "other": "接続できませんでした：{{message}}"
         }

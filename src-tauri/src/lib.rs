@@ -18,7 +18,7 @@ mod storage;
 mod sync;
 mod themes;
 
-use std::sync::atomic::AtomicBool;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
 use ai::engine::EngineSupervisor;
@@ -194,18 +194,21 @@ pub fn run() {
                     .expect("加载设备身份失败");
                 let pool = match bootstrap::init_database(&dev_meta).await {
                     Ok(pool) => pool,
-                    Err(e) => match storage::downgrade_guard::NewerLayout::find(&e) {
-                        Some(newer) => {
+                    Err(e) => {
+                        if let Some(newer) = storage::downgrade_guard::NewerLayout::find(&e) {
                             log::error!("main database: {e}");
                             bootstrap::refuse_newer_database(newer);
                         }
-                        None => panic!("初始化数据库失败: {e:?}"),
-                    },
+                        if let Some(needed_bytes) = bootstrap::space_needed_if_disk_full(&e) {
+                            log::error!("main database: {e}");
+                            bootstrap::refuse_full_disk(needed_bytes);
+                        }
+                        panic!("初始化数据库失败: {e:?}");
+                    }
                 };
 
                 let cfg = settings::load(&pool).await.expect("读取设置");
-                MINIMIZE_TO_TRAY
-                    .store(cfg.minimize_to_tray, std::sync::atomic::Ordering::Relaxed);
+                MINIMIZE_TO_TRAY.store(cfg.minimize_to_tray, Ordering::Relaxed);
 
                 // Whether to show the app's main window when the computer starts up
                 if bootstrap::silent_autostart(launched_by_autostart, cfg.show_window_on_auto_start)
@@ -333,6 +336,9 @@ pub fn run() {
             commands::data::get_range_category_time,
             commands::data::get_range_apps,
             commands::data::get_app_range_detail,
+            // --- timeline: 「全部历史」的截图和颜色条 ---
+            commands::timeline::get_screenshots,
+            commands::timeline::get_app_segments,
             // --- categories: 分类管理 ---
             commands::categories::list_categories,
             commands::categories::create_category,
@@ -426,6 +432,8 @@ pub fn run() {
             commands::ai_binary::download_binary,
             commands::ai_binary::delete_binary,
             commands::ai_binary::download_ocr_runtime,
+            commands::ai_binary::missing_ocr_files,
+            commands::ai_binary::import_ocr_files,
             commands::ai_binary::delete_ocr_runtime,
             commands::ai_binary::open_engine_dir,
             // --- ai: 模型管理 ---

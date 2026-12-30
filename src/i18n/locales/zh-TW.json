@@ -90,25 +90,92 @@
     "close": "關閉"
   },
   "search": {
-    "subtitle": "搜尋螢幕上出現過的文字，定位到當時的截圖與時間。",
-    "placeholder": "輸入關鍵字，如看過的網頁裡的一句話…",
-    "hint": "結果來自截圖的本地文字識別索引；內容需先被截圖並完成識別才能搜到，截圖本身受保留時長限制。",
-    "total": "共 {{count}} 條符合",
-    "initial": "輸入關鍵字，搜尋你螢幕上出現過的內容",
+    "subtitle": "搜尋螢幕上出現過的文字，找到當時的截圖。",
+    "placeholder": "搜尋螢幕上的文字",
+    "total": "共 {{count}} 筆符合",
     "empty": "沒有符合的記錄",
-    "emptyHint": "換個關鍵字試試；只有已被截圖並完成文字識別的內容才能搜到。",
-    "loadMore": "載入更多（還有 {{count}} 條）",
-    "imageGone": "截圖已被清理",
+    "emptyHint": "換個關鍵字試試。只有已截圖並辨識出的文字才能找到。",
+    "loadMore": "載入更多（還有 {{count}} 筆）",
+    "imageGone": "截圖已清除",
     "unavailable": "搜尋無法使用：{{message}}",
     "viewerAlt": "截圖預覽",
-    "locating": "定位命中中…",
+    "locating": "正在定位…",
     "zoomIn": "放大",
     "zoomOut": "縮小",
     "zoomReset": "重設縮放",
     "upgradingPlaceholder": "螢幕記憶升級中…",
     "offPlaceholder": "螢幕記憶暫時無法使用",
     "offTitle": "搜尋暫時無法使用",
-    "textFallbackNotice": "截圖已按保留策略清理,以下為當時辨識的螢幕文字"
+    "textFallbackNotice": "截圖已依保留規則清除，以下是當時辨識的螢幕文字。",
+    "otherDevice": {
+      "label": "來自另一台電腦",
+      "notice": "截圖儲存在另一台電腦上，以下是當時辨識的螢幕文字。"
+    },
+    "viewer": {
+      "prev": "上一張截圖",
+      "next": "下一張截圖"
+    },
+    "browse": {
+      "day": "日期",
+      "clock": "時段",
+      "allDay": "全天",
+      "clearClock": "清除時段",
+      "presets": {
+        "night": "凌晨",
+        "morning": "上午",
+        "afternoon": "下午",
+        "evening": "晚上"
+      },
+      "apps": "應用程式",
+      "clearApps": "清除應用程式",
+      "categories": "分類",
+      "clearCategories": "清除分類",
+      "picked": "{{what}}：{{names}}",
+      "listSep": "、",
+      "noRecords": "這一天沒有記錄",
+      "clearAll": "清除篩選",
+      "allApps": "全部應用程式",
+      "showAllApps": "顯示全部應用程式",
+      "onlyApp": "僅顯示 {{app}}",
+      "notThatDay": "這一天沒有用過 {{app}}",
+      "windows": "{{count}} 個視窗",
+      "andMore": "等 {{total}} 個",
+      "underMinute": "<1 分鐘",
+      "gap": "間隔 {{time}}",
+      "nothingThen": "沒有記錄",
+      "notThen": "未使用 {{app}}",
+      "noShots": "沒有截圖",
+      "noShotsHere": "這一段沒有截圖",
+      "enlarge": "放大",
+      "emptyDay": "這一天沒有截圖",
+      "emptyDayHint": "僅顯示這台電腦的截圖。超過保留期限的截圖會自動清除。",
+      "otherDeviceHint": "截圖不會同步，僅儲存在那台電腦上。切換到這台電腦可查看本機截圖。",
+      "errorTitle": "讀取截圖失敗",
+      "retry": "重試"
+    },
+    "range": {
+      "title": "日期",
+      "all": "全部日期",
+      "today": "今天",
+      "week": "最近 7 天",
+      "month": "最近 30 天",
+      "clear": "清除日期"
+    },
+    "hitMap": {
+      "title": "結果分佈",
+      "summary": "{{days}} 天出現過 · 共 {{count}} 處",
+      "summaryIn": "{{total}} 天裡有 {{days}} 天出現過 · 共 {{count}} 處",
+      "hit": "符合項目",
+      "onlyDay": "只看這一天",
+      "dotLabel": "{{time}} 的符合項目",
+      "dotsLabel": "{{time}} 前後 {{count}} 處符合",
+      "count": "{{count}} 處",
+      "hintCut": "僅顯示最近 {{count}} 個有結果的日期"
+    },
+    "hit": {
+      "around": "跳到這一刻",
+      "onlyDay": "只看這一天"
+    }
   },
   "settings": {
     "pageTitle": "設定",
@@ -150,7 +217,14 @@
       },
       "ocr": {
         "more": "文字辨識元件的更多操作",
-        "uninstall": "解除安裝文字辨識元件"
+        "uninstall": "解除安裝文字辨識元件",
+        "otherWays": "其他安裝方式",
+        "import": "從檔案匯入",
+        "importTitle": "從檔案匯入文字辨識元件",
+        "importDesc": "先用瀏覽器下載下面的檔案，再一次全部選取。檔案改過名稱也能認出來。",
+        "importPick": "選擇檔案",
+        "importTextHint": ".txt 檔案會直接顯示在瀏覽器裡，要按 Ctrl+S 儲存。",
+        "filesMissing": "有的檔案沒有選取、沒有下載完整，或內容不對。上面是還缺的檔案，其中的 .nupkg 要一起選取。"
       },
       "source": {
         "customDesc": "從你填寫的位址下載。"
@@ -822,11 +896,42 @@
   },
   "appDetail": {
     "loading": "載入中…",
+    "failed": "沒查到用時，稍後會自動再試",
     "untitled": "無標題",
+    "apps": "應用程式",
+    "windows": "視窗",
+    "back": "返回{{page}}",
+    "websites": "網站",
+    "versusMore": "{{label}}多 {{delta}}",
+    "versusLess": "{{label}}少 {{delta}}",
+    "wholeWeek": "看整週",
+    "wholeMonth": "看整月",
+    "noTitles": "沒有記錄到視窗標題",
+    "notUsed": "這段時間沒用過",
+    "untitledWindows": "沒有標題的視窗",
+    "moreTitles": "等 {{total}} 個標題",
+    "pickHint": "點一列，看它什麼時候用的",
+    "share": "占應用程式 {{percent}}%",
+    "rest": "應用程式其餘",
+    "wholeApp": "看整個應用程式",
+    "chart": {
+      "hours": "每小時用時",
+      "window": "視窗",
+      "site": "網站",
+      "page": "頁面",
+      "app": "應用程式",
+      "windowTime": "視窗用時",
+      "siteTime": "網站用時",
+      "pageTime": "頁面用時",
+      "appTime": "應用程式用時"
+    },
     "ignore": {
       "button": "從統計中忽略此視窗",
       "done": "已忽略，{{count}} 筆歷史記錄已排除",
-      "undo": "復原"
+      "undo": "復原",
+      "what": "忽略標題裡有「{{keyword}}」的視窗",
+      "here": "這裡會少 {{time}}，涉及 {{count}} 列",
+      "always": "以前和以後的記錄裡有它的，也不再計入統計"
     },
     "sites": {
       "title": "按網站",
@@ -1520,12 +1625,12 @@
         "choosePrompt": "選一個雲端服務，在多台裝置間同步活動資料。截圖不上傳。"
       },
       "stats": {
-        "pending": "待發送 {{count}}",
+        "pending_other": "待發送 {{count}} 個檔案",
         "synced": "已同步 · {{when}}",
         "waitingFirst": "等待首次同步",
-        "deadLetter": "· {{count}} 條失敗",
+        "deadLetter_other": "· {{count}} 個檔案失敗",
         "paused": "已暫停",
-        "pausedPending": "已暫停 · 待發送 {{count}}"
+        "pausedPending_other": "已暫停 · 待發送 {{count}} 個檔案"
       },
       "editCreds": "改憑證",
       "actions": {
@@ -1568,7 +1673,7 @@
         "notice": "更換後，本機的紀錄會重新上傳到新的雲端；其他裝置也要換過來，才能繼續互相同步。原來那邊的資料不會刪除。"
       },
       "webdav": {
-        "hint": "堅果雲的地址是 {{url}}。密碼請用在堅果雲網頁的帳號設定裡產生的應用程式密碼，不是登入密碼。",
+        "hint": "堅果雲請填 {{url}}，並使用網頁端產生的應用程式密碼（非登入密碼）。",
         "url": "伺服器地址",
         "user": "使用者名稱",
         "password": "應用程式密碼",
@@ -1581,6 +1686,7 @@
           "wrongPassword": "使用者名稱或應用程式密碼不對。",
           "notHttps": "地址要以 https:// 開頭。",
           "invalidUrl": "地址格式不對。",
+          "cannotCreateFolder": "無法在此地址下建立資料夾。請確認地址指向已存在的資料夾（如 https://網域:5006/資料夾/），且帳號有寫入權限。",
           "serverBusy": "雲端限制了存取：短時間內請求太多，或服務暫時無法使用。請過一陣子再連線。",
           "other": "連線失敗：{{message}}"
         }

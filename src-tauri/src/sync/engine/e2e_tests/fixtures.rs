@@ -4,6 +4,7 @@ use std::sync::Arc;
 
 use chrono::{DateTime, Duration, Local, Timelike};
 
+use crate::repo::sync::outbox::{enqueue, OutboxEntity, OutboxOp};
 use crate::storage::{migrations, utc_now_rfc3339, DbPool, SqliteResultExt};
 use crate::sync::cloud::drive::{DriveClient, InMemoryDriveStore};
 use crate::sync::cloud::webdav::{save_test_credentials, Call, FakeDav, WebDavClient};
@@ -136,12 +137,8 @@ pub(super) async fn insert_sealed(
             .db()?;
             let id = conn.last_insert_rowid();
             let payload = serde_json::json!({ "localDate": local_date_for_outbox }).to_string();
-            conn.execute(
-                "INSERT INTO sync_outbox(op, entity, entity_pk, payload, created_at, attempts, next_retry_at)
-                 VALUES('upsert', 'activity', ?, ?, ?, 0, ?)",
-                rusqlite::params![id.to_string(), payload, now, now],
-            )
-            .db()?;
+            let (op, entity) = (OutboxOp::Upsert, OutboxEntity::Activity);
+            enqueue(conn, op, entity, &id.to_string(), &payload).db()?;
             Ok(id)
         })
         .await
@@ -257,6 +254,27 @@ pub(super) fn webdav_day_file(device_id: &str, day: DateTime<Local>) -> String {
         day.format("%Y"),
         day.format("%Y-%m-%d")
     )
+}
+
+/// 把 `dev` 弄成「旧版本拉完了 `peer` 的核心数据」的样子：书签里只有核心数据集，
+/// 旧版本不认识的数据集没有书签。
+pub(super) async fn bookmark_core_like_an_older_version(
+    dev: &TestDevice,
+    dav: &FakeDav,
+    peer: &str,
+) {
+    let path = format!("manifest.{peer}.json");
+    let manifest: serde_json::Value =
+        serde_json::from_slice(&dav.file(&path).await.unwrap()).unwrap();
+    let files = manifest["files"].as_object().unwrap();
+    let latest = files.values().filter_map(|n| n.as_u64()).max().unwrap();
+    let bookmarks = serde_json::json!({
+        "core": { "processed": latest, "manifest_time": dav.modified_time_of(&path).await },
+    });
+    let name = format!("webdav.fake.peer.{peer}");
+    crate::repo::sync::sync_cursor::write(&dev.pool, &name, &bookmarks.to_string())
+        .await
+        .unwrap();
 }
 
 /// 调用记录里第 `from` 条往后的 GET 路径。
