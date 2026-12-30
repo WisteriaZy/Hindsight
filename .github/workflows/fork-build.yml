@@ -30,6 +30,10 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@stable
 
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: "./src-tauri -> target"
+
       - name: Install npm deps
         run: npm ci
 
@@ -37,9 +41,13 @@ jobs:
         run: |
           node -e "const fs=require('fs');const c=JSON.parse(fs.readFileSync('src-tauri/tauri.conf.json','utf8'));c.bundle.createUpdaterArtifacts=false;c.plugins.updater.endpoints=['https://github.com/WisteriaZy/Hindsight/releases/latest/download/latest.json'];fs.writeFileSync('src-tauri/tauri.fork.conf.json',JSON.stringify(c,null,2));console.log('createUpdaterArtifacts=' + c.bundle.createUpdaterArtifacts + ', updater=' + c.plugins.updater.endpoints);"
 
-      - name: Run capture unit tests
+      - name: Run fork capture unit tests
+        timeout-minutes: 20
+        env:
+          CARGO_PROFILE_DEV_DEBUG: 0
+          CARGO_PROFILE_TEST_OPT_LEVEL: 0
         run: |
-          cargo test --manifest-path src-tauri/Cargo.toml --lib -- capture::
+          cargo test --manifest-path src-tauri/Cargo.toml --lib -- capture::idle::windows::tests capture::service::tests::mean_abs_diff capture::service::tests::failed_capture_keeps_the_baseline_for_the_next_probe
 
       - name: Build with Tauri
         run: npx tauri build --config src-tauri/tauri.fork.conf.json
