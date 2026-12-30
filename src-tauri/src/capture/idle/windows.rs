@@ -1,8 +1,54 @@
-//! Windows：`GetLastInputInfo` 读键鼠空闲，系统通知读息屏和锁屏，执行态读显示防睡请求。
+//! Windows idle time, screen availability and display keepawake requests.
 
 use std::sync::Arc;
 
 use super::IdleSource;
+
+const VK_F13: u32 = 0x7C;
+const VK_F24: u32 = 0x87;
+const LLKHF_INJECTED: u32 = 0x10;
+const IGNORED_TICK_MATCH_WINDOW_MS: u32 = 1000;
+
+fn is_ignored_synthetic_key(vk_code: u32, flags: u32) -> bool {
+    (flags & LLKHF_INJECTED) != 0 && (VK_F13..=VK_F24).contains(&vk_code)
+}
+
+fn effective_last_input_tick(
+    kernel_tick: u32,
+    last_real: Option<u32>,
+    last_ignored: Option<u32>,
+    match_window_ms: u32,
+) -> (u32, bool) {
+    if let (Some(real), Some(ignored)) = (last_real, last_ignored) {
+        if (kernel_tick.wrapping_sub(ignored) as i32).unsigned_abs() <= match_window_ms {
+            return (real, false);
+        }
+    }
+    // Trust Windows for input the hooks missed, including touch and elevated windows.
+    (kernel_tick, true)
+}
+
+fn elapsed_idle_secs(now_tick: u32, last_input_tick: u32) -> u64 {
+    // A hook timestamp can lead GetTickCount by a few ms. Signed deltas wrap
+    // after 24.8 days, well beyond the 5-minute idle and 45-minute viewing limits.
+    let delta = now_tick.wrapping_sub(last_input_tick) as i32;
+    if delta <= 0 {
+        0
+    } else {
+        (delta as u32 / 1000) as u64
+    }
+}
+
+fn kernel_last_input_tick() -> Option<u32> {
+    use winapi::um::winuser::{GetLastInputInfo, LASTINPUTINFO};
+
+    let mut info = LASTINPUTINFO {
+        cbSize: std::mem::size_of::<LASTINPUTINFO>() as u32,
+        dwTime: 0,
+    };
+    // SAFETY: info is writable and cbSize describes the entire structure.
+    (unsafe { GetLastInputInfo(&mut info) } != 0).then_some(info.dwTime)
+}
 
 /// 返回 Windows 的来源。
 pub(super) fn detect() -> Arc<dyn IdleSource> {
@@ -12,28 +58,26 @@ pub(super) fn detect() -> Arc<dyn IdleSource> {
 struct WindowsIdle;
 
 impl IdleSource for WindowsIdle {
-    /// `GetLastInputInfo` + `GetTickCount` 算 ms 差。
-    /// `wrapping_sub` 处理 49 天溢出（GetTickCount u32 ms 大约 49.7 天回绕）。
     fn idle_secs(&self) -> u64 {
-        use winapi::um::winuser::{GetLastInputInfo, LASTINPUTINFO};
         extern "system" {
             fn GetTickCount() -> u32;
         }
-        // SAFETY: Win32 公开 API；`LASTINPUTINFO` 是栈上 POD，cbSize 已正确设置；
-        // `GetTickCount` 无参数。失败时（返 0）已 early return。
-        unsafe {
-            let mut info = LASTINPUTINFO {
-                cbSize: std::mem::size_of::<LASTINPUTINFO>() as u32,
-                dwTime: 0,
-            };
-            if GetLastInputInfo(&mut info) == 0 {
-                return 0;
-            }
-            let now = GetTickCount();
-            // GetTickCount 是 u32 ms，~49.7 天溢出回绕。wrapping_sub 算出的 delta
-            // 在溢出场景仍是正确的"已过 ms 数"。
-            (now.wrapping_sub(info.dwTime) / 1000) as u64
+        screen_state::ensure_watcher();
+        let Some(kernel_tick) = kernel_last_input_tick() else {
+            return 0;
+        };
+        let (effective_tick, should_sync) = effective_last_input_tick(
+            kernel_tick,
+            screen_state::last_real_input(),
+            screen_state::last_ignored_injected(),
+            IGNORED_TICK_MATCH_WINDOW_MS,
+        );
+        if should_sync {
+            screen_state::sync_real_input(kernel_tick);
         }
+        // SAFETY: GetTickCount has no preconditions.
+        let now = unsafe { GetTickCount() };
+        elapsed_idle_secs(now, effective_tick)
     }
 
     /// 息屏与锁屏来自常驻消息窗口线程接收的系统通知
@@ -68,20 +112,21 @@ impl IdleSource for WindowsIdle {
     }
 }
 
-/// Windows 息屏/锁屏状态源：隐藏消息窗口线程 + 两个 AtomicBool。
+/// One message loop services both screen notifications and low-level input hooks.
 mod screen_state {
-    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
     use std::sync::Once;
 
     use winapi::shared::guiddef::{IsEqualGUID, GUID};
-    use winapi::shared::minwindef::{LPARAM, LRESULT, UINT, WPARAM};
+    use winapi::shared::minwindef::{HINSTANCE, LPARAM, LRESULT, UINT, WPARAM};
     use winapi::shared::windef::HWND;
     use winapi::um::libloaderapi::GetModuleHandleW;
     use winapi::um::winuser::{
-        CreateWindowExW, DefWindowProcW, DispatchMessageW, GetMessageW, RegisterClassW,
-        RegisterPowerSettingNotification, SystemParametersInfoW, TranslateMessage,
-        DEVICE_NOTIFY_WINDOW_HANDLE, MSG, PBT_POWERSETTINGCHANGE, POWERBROADCAST_SETTING,
-        SPI_GETSCREENSAVERRUNNING, WM_POWERBROADCAST, WNDCLASSW,
+        CallNextHookEx, CreateWindowExW, DefWindowProcW, DispatchMessageW, GetMessageW,
+        RegisterClassW, RegisterPowerSettingNotification, SetWindowsHookExW, SystemParametersInfoW,
+        TranslateMessage, UnhookWindowsHookEx, DEVICE_NOTIFY_WINDOW_HANDLE, KBDLLHOOKSTRUCT, MSG,
+        MSLLHOOKSTRUCT, PBT_POWERSETTINGCHANGE, POWERBROADCAST_SETTING, SPI_GETSCREENSAVERRUNNING,
+        WH_KEYBOARD_LL, WH_MOUSE_LL, WM_POWERBROADCAST, WNDCLASSW,
     };
 
     /// 显示器电源状态通知的 GUID（winapi 0.3 未导出，值是稳定 ABI）：
@@ -102,6 +147,52 @@ mod screen_state {
     static DISPLAY_OFF: AtomicBool = AtomicBool::new(false);
     static SESSION_LOCKED: AtomicBool = AtomicBool::new(false);
     static WATCHER: Once = Once::new();
+    static HAS_REAL_INPUT: AtomicBool = AtomicBool::new(false);
+    static LAST_REAL_INPUT_TICK: AtomicU32 = AtomicU32::new(0);
+    static HAS_IGNORED_INJECTED: AtomicBool = AtomicBool::new(false);
+    static LAST_IGNORED_INJECTED_TICK: AtomicU32 = AtomicU32::new(0);
+
+    fn record_real_input(tick: u32) {
+        LAST_REAL_INPUT_TICK.store(tick, Ordering::Relaxed);
+        HAS_REAL_INPUT.store(true, Ordering::Release);
+    }
+
+    fn record_ignored_injected(tick: u32) {
+        LAST_IGNORED_INJECTED_TICK.store(tick, Ordering::Relaxed);
+        HAS_IGNORED_INJECTED.store(true, Ordering::Release);
+    }
+
+    pub fn last_real_input() -> Option<u32> {
+        HAS_REAL_INPUT
+            .load(Ordering::Acquire)
+            .then(|| LAST_REAL_INPUT_TICK.load(Ordering::Relaxed))
+    }
+
+    pub fn last_ignored_injected() -> Option<u32> {
+        HAS_IGNORED_INJECTED
+            .load(Ordering::Acquire)
+            .then(|| LAST_IGNORED_INJECTED_TICK.load(Ordering::Relaxed))
+    }
+
+    pub fn sync_real_input(tick: u32) {
+        // A hook may have advanced the tick since GetLastInputInfo or may
+        // advance it during this update. Give the hook priority in both cases.
+        let last = last_real_input();
+        if last.is_some_and(|prev| tick.wrapping_sub(prev) as i32 <= 0) {
+            return;
+        }
+        if LAST_REAL_INPUT_TICK
+            .compare_exchange(
+                last.unwrap_or(0),
+                tick,
+                Ordering::Relaxed,
+                Ordering::Relaxed,
+            )
+            .is_ok()
+        {
+            HAS_REAL_INPUT.store(true, Ordering::Release);
+        }
+    }
 
     pub fn display_off() -> bool {
         DISPLAY_OFF.load(Ordering::Relaxed)
@@ -137,9 +228,77 @@ mod screen_state {
         });
     }
 
-    /// 消息窗口线程体：注册隐藏窗口 → 订阅显示器电源 + 会话锁通知 → 消息循环。
-    /// 任何一步失败都只 log 降级（两个 Atomic 保持 false）。
     fn run_message_window() {
+        if last_real_input().is_none() {
+            if let Some(tick) = super::kernel_last_input_tick() {
+                sync_real_input(tick);
+            }
+        }
+
+        // SAFETY: The callbacks live for the process lifetime. This thread pumps
+        // their messages until the loop exits and removes each installed hook.
+        unsafe {
+            let hinstance = GetModuleHandleW(std::ptr::null());
+            let hwnd = create_message_window(hinstance);
+            let keyboard =
+                SetWindowsHookExW(WH_KEYBOARD_LL, Some(keyboard_hook_proc), hinstance, 0);
+            let mouse = SetWindowsHookExW(WH_MOUSE_LL, Some(mouse_hook_proc), hinstance, 0);
+            if keyboard.is_null() {
+                log::warn!("Screen state watcher could not install the keyboard hook");
+            }
+            if mouse.is_null() {
+                log::warn!("Screen state watcher could not install the mouse hook");
+            }
+            if hwnd.is_null() && keyboard.is_null() && mouse.is_null() {
+                return;
+            }
+
+            let mut msg: MSG = std::mem::zeroed();
+            while GetMessageW(&mut msg, std::ptr::null_mut(), 0, 0) > 0 {
+                TranslateMessage(&msg);
+                DispatchMessageW(&msg);
+            }
+            if !keyboard.is_null() {
+                UnhookWindowsHookEx(keyboard);
+            }
+            if !mouse.is_null() {
+                UnhookWindowsHookEx(mouse);
+            }
+        }
+    }
+
+    unsafe extern "system" fn keyboard_hook_proc(
+        n_code: i32,
+        w_param: WPARAM,
+        l_param: LPARAM,
+    ) -> LRESULT {
+        let event = l_param as *const KBDLLHOOKSTRUCT;
+        if n_code >= 0 && !event.is_null() {
+            // SAFETY: Windows supplies the event for the duration of this callback.
+            let k = &*event;
+            if super::is_ignored_synthetic_key(k.vkCode, k.flags) {
+                record_ignored_injected(k.time);
+            } else {
+                record_real_input(k.time);
+            }
+        }
+        CallNextHookEx(std::ptr::null_mut(), n_code, w_param, l_param)
+    }
+
+    unsafe extern "system" fn mouse_hook_proc(
+        n_code: i32,
+        w_param: WPARAM,
+        l_param: LPARAM,
+    ) -> LRESULT {
+        let event = l_param as *const MSLLHOOKSTRUCT;
+        if n_code >= 0 && !event.is_null() {
+            // Injected mouse input also counts, including remote desktop control.
+            record_real_input((*event).time);
+        }
+        CallNextHookEx(std::ptr::null_mut(), n_code, w_param, l_param)
+    }
+
+    fn create_message_window(hinstance: HINSTANCE) -> HWND {
         // WTSRegisterSessionNotification 在 wtsapi32.dll——winapi 的 wtsapi32
         // feature 未导出此函数，手动声明（稳定导出符号）。
         #[link(name = "wtsapi32")]
@@ -150,10 +309,9 @@ mod screen_state {
         const HWND_MESSAGE: HWND = -3isize as HWND;
 
         let class_name: Vec<u16> = "hindsight_screen_state\0".encode_utf16().collect();
-        // SAFETY: 标准 Win32 消息窗口样板。类名/窗口名指针在调用期间有效;
-        // wndproc 是本模块的 extern "system" 函数;消息循环单线程运行。
+        // SAFETY: The name pointers are valid through window creation and
+        // wndproc runs on this thread for the lifetime of the window.
         unsafe {
-            let hinstance = GetModuleHandleW(std::ptr::null());
             let wc = WNDCLASSW {
                 lpfnWndProc: Some(wndproc),
                 hInstance: hinstance,
@@ -162,7 +320,7 @@ mod screen_state {
             };
             if RegisterClassW(&wc) == 0 {
                 log::warn!("屏幕状态监听: RegisterClassW 失败");
-                return;
+                return std::ptr::null_mut();
             }
             let hwnd = CreateWindowExW(
                 0,
@@ -180,7 +338,7 @@ mod screen_state {
             );
             if hwnd.is_null() {
                 log::warn!("屏幕状态监听: CreateWindowExW 失败");
-                return;
+                return hwnd;
             }
             if RegisterPowerSettingNotification(
                 hwnd as *mut _,
@@ -194,11 +352,7 @@ mod screen_state {
             if WTSRegisterSessionNotification(hwnd, NOTIFY_FOR_THIS_SESSION) == 0 {
                 log::warn!("屏幕状态监听: 会话锁通知注册失败(锁屏检测降级)");
             }
-            let mut msg: MSG = std::mem::zeroed();
-            while GetMessageW(&mut msg, std::ptr::null_mut(), 0, 0) > 0 {
-                TranslateMessage(&msg);
-                DispatchMessageW(&msg);
-            }
+            hwnd
         }
     }
 
@@ -230,5 +384,91 @@ mod screen_state {
             }
             _ => DefWindowProcW(hwnd, msg, wparam, lparam),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const VK_F15: u32 = 0x7E;
+
+    #[test]
+    fn only_injected_f13_through_f24_are_ignored() {
+        assert!(!is_ignored_synthetic_key(VK_F15, 0));
+        for key in [VK_F13, VK_F15, VK_F24] {
+            assert!(is_ignored_synthetic_key(key, LLKHF_INJECTED));
+        }
+        assert!(is_ignored_synthetic_key(VK_F15, LLKHF_INJECTED | 0x80));
+        for key in [0x41, 0x0D, 0x7B, 0x88] {
+            assert!(!is_ignored_synthetic_key(key, LLKHF_INJECTED));
+        }
+    }
+
+    #[test]
+    fn ignored_input_keeps_the_real_tick_within_the_inclusive_window() {
+        for kernel in [29_000, 30_000, 31_000] {
+            assert_eq!(
+                effective_last_input_tick(
+                    kernel,
+                    Some(0),
+                    Some(30_000),
+                    IGNORED_TICK_MATCH_WINDOW_MS
+                ),
+                (0, false)
+            );
+        }
+    }
+
+    #[test]
+    fn unobserved_input_syncs_the_kernel_tick() {
+        assert_eq!(
+            effective_last_input_tick(
+                31_001,
+                Some(100),
+                Some(30_000),
+                IGNORED_TICK_MATCH_WINDOW_MS
+            ),
+            (31_001, true)
+        );
+    }
+
+    #[test]
+    fn missing_hook_history_syncs_the_kernel_tick() {
+        for (real, ignored) in [(None, Some(50)), (Some(10), None), (None, None)] {
+            assert_eq!(
+                effective_last_input_tick(50, real, ignored, IGNORED_TICK_MATCH_WINDOW_MS),
+                (50, true)
+            );
+        }
+    }
+
+    #[test]
+    fn ignored_input_matches_across_tick_wrap_in_both_directions() {
+        let real = u32::MAX - 30_000;
+        for (kernel, ignored) in [(5, u32::MAX - 4), (u32::MAX - 4, 5)] {
+            assert_eq!(
+                effective_last_input_tick(
+                    kernel,
+                    Some(real),
+                    Some(ignored),
+                    IGNORED_TICK_MATCH_WINDOW_MS
+                ),
+                (real, false)
+            );
+        }
+    }
+
+    #[test]
+    fn idle_time_counts_whole_seconds_across_tick_wrap() {
+        assert_eq!(elapsed_idle_secs(301_999, 1000), 300);
+        assert_eq!(elapsed_idle_secs(1999, 1000), 0);
+        assert_eq!(elapsed_idle_secs(1500, u32::MAX - 499), 2);
+    }
+
+    #[test]
+    fn a_slightly_future_input_cannot_trigger_the_idle_limit() {
+        assert_eq!(elapsed_idle_secs(1000, 1015), 0);
+        assert_eq!(elapsed_idle_secs(1000, 1000), 0);
     }
 }

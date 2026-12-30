@@ -698,8 +698,18 @@ async fn tick(inner: &Inner) -> Result<()> {
             ) {
                 RollDecision::StartNew => true,
                 RollDecision::Continue => false,
-                // 断言查询有系统调用成本,只有"到点但键鼠已闲"这一种情况才需要问
-                RollDecision::StartNewIfMediaPlaying => keepawake_active(inner).await,
+                RollDecision::StartNewIfMediaPlaying => {
+                    let session_id = cur.id;
+                    drop(current_lock);
+                    let active =
+                        !crate::platform::is_desktop_foreground() && keepawake_active(inner).await;
+                    current_lock = inner.current.lock().await;
+                    // A purge or stop may have cleared the session during capture.
+                    if current_lock.as_ref().map(|s| s.id) != Some(session_id) {
+                        return Ok(());
+                    }
+                    active
+                }
             };
             (roll, (!same_focus && shot_on_switch) || shot_due)
         }
@@ -873,17 +883,8 @@ impl FocusSender {
     }
 }
 
-/// 屏幕是否仍在变化——挂机判定的第二信号。
-///
-/// 键鼠空闲只能证明"手不在"，不能证明"人不在"：全屏视频/盯编译时零输入但屏幕
-/// 持续变化。这里抓焦点窗口缩成 256×144 灰度，与上次探测的缩略图逐像素比较，
-/// 纯内存、不编码、不落盘。规则：
-///
-/// 媒体防睡断言探测（被动观看豁免的唯一信号）：
-/// - 限频 [`PROBE_MIN_GAP_SECS`]，窗口内直接复用上次判定；
-/// - 信号 = [`IdleSource::display_keepawake_active`]：播放器/浏览器播放时
-///   向 OS 申请"别让屏幕睡"，与截图开关无关、静音播放也成立；
-/// - 平台 API 失败视为无断言（fail-closed），放行挂机封口——回到纯键鼠语义。
+/// Reuse the last result between probes. A display keepawake request
+/// exempts passive viewing until the focused window stays static.
 async fn keepawake_active(inner: &Inner) -> bool {
     let mut probe = inner.keepawake.lock().await;
     if let Some(at) = probe.last_probe_at {
@@ -893,7 +894,7 @@ async fn keepawake_active(inner: &Inner) -> bool {
     }
     probe.last_probe_at = Some(Instant::now());
 
-    // 断言已撤销：清空屏幕差分状态，回到纯键鼠语义。
+    // A new display request needs a fresh baseline.
     if !inner.idle.display_keepawake_active() {
         probe.cached_active = false;
         probe.static_count = 0;
@@ -901,10 +902,20 @@ async fn keepawake_active(inner: &Inner) -> bool {
         return false;
     }
 
-    // 断言成立时还要确认画面真的在变化：Wallpaper Engine、停在登录页的
-    // 浏览器标签等进程也会持有 ES_DISPLAY_REQUIRED，但屏幕是静止的。
-    // 首次探测没有基线，按"在变"处理。
-    if screen_is_changing(&mut probe.last_thumb) {
+    let prev_thumb = probe.last_thumb.take();
+    drop(probe);
+    let (is_changing, new_thumb) =
+        match tokio::task::spawn_blocking(move || screen_is_changing(prev_thumb)).await {
+            Ok(result) => result,
+            Err(join_err) => {
+                log::debug!("keepawake thumbnail task failed: {join_err}");
+                (true, None)
+            }
+        };
+
+    let mut probe = inner.keepawake.lock().await;
+    probe.last_thumb = new_thumb;
+    if is_changing {
         probe.static_count = 0;
         probe.last_active_at = Some(Local::now());
         probe.cached_active = true;
@@ -926,44 +937,52 @@ async fn keepawake_active(inner: &Inner) -> bool {
     probe.cached_active
 }
 
-/// Capture a grayscale thumbnail of the focused window and compare it with the previous probe.
-///
-/// Returns `true` when the screen is changing, when there is no previous frame yet, or when
-/// xcap fails (fail-open). Nothing is written to disk.
-fn screen_is_changing(last_thumb: &mut Option<Vec<u8>>) -> bool {
+fn screen_is_changing(prev_thumb: Option<Vec<u8>>) -> (bool, Option<Vec<u8>>) {
+    compare_thumbnails(prev_thumb, focused_thumbnail())
+}
+
+fn compare_thumbnails(
+    prev_thumb: Option<Vec<u8>>,
+    current: Option<Vec<u8>>,
+) -> (bool, Option<Vec<u8>>) {
+    let Some(pixels) = current else {
+        // A transient capture failure keeps the last good baseline.
+        return (true, prev_thumb);
+    };
+    let changing = match prev_thumb {
+        None => true,
+        Some(prev) => mean_abs_diff(&prev, &pixels) >= STATIC_MAD_THRESHOLD,
+    };
+    (changing, Some(pixels))
+}
+
+fn focused_thumbnail() -> Option<Vec<u8>> {
     let windows = match xcap::Window::all() {
         Ok(w) => w,
         Err(e) => {
             log::debug!("keepawake thumb: xcap::Window::all failed: {e}");
-            return true;
+            return None;
         }
     };
     let focused = match windows.iter().find(|w| w.is_focused().unwrap_or(false)) {
         Some(w) => w,
         None => {
             log::debug!("keepawake thumb: no focused window found");
-            return true;
+            return None;
         }
     };
     let rgba = match focused.capture_image() {
         Ok(img) => img,
         Err(e) => {
             log::debug!("keepawake thumb: capture_image failed: {e}");
-            return true;
+            return None;
         }
     };
 
     let small = image::DynamicImage::ImageRgba8(rgba)
         .resize_exact(THUMB_W, THUMB_H, image::imageops::FilterType::Triangle)
         .to_luma8();
-    let pixels: Vec<u8> = small.into_raw();
-
-    let result = match last_thumb.as_ref() {
-        None => true,
-        Some(prev) => mean_abs_diff(prev, &pixels) >= STATIC_MAD_THRESHOLD,
-    };
-    *last_thumb = Some(pixels);
-    result
+    Some(small.into_raw())
 }
 
 /// Mean absolute difference between two grayscale images, on the 0-255 scale.
@@ -1413,6 +1432,17 @@ mod tests {
         // 媒体记录早于输入(纯挂机):按输入
         let earlier = input - Duration::seconds(300);
         assert_eq!(idle_seal_end(input, Some(earlier)), input);
+    }
+
+    #[test]
+    fn failed_capture_keeps_the_baseline_for_the_next_probe() {
+        let frame = Some(vec![10, 20, 30]);
+        let (changing, baseline) = compare_thumbnails(None, frame.clone());
+        assert!(changing);
+        let (changing, baseline) = compare_thumbnails(baseline, None);
+        assert!(changing);
+        assert_eq!(baseline, frame);
+        assert_eq!(compare_thumbnails(baseline, frame.clone()), (false, frame));
     }
 
     #[test]
